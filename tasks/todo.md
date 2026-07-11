@@ -317,17 +317,17 @@ feat(graph): 支持文书生成断点续跑
 
 任务清单：
 
-- [ ] 为 graph node 增加统一事件包装。
-- [ ] 输出 `node_start`。
-- [ ] 输出 `node_end`。
-- [ ] 保留节点内 `react_step` / `react_converged` trace。
-- [ ] 输出 `stage_retry`。
-- [ ] 输出 `drafting_degraded`。
-- [ ] 输出 `drafting_completed`。
-- [ ] 将 `graph.astream(..., stream_mode="updates")` 转换为 `/agent` 可消费进度。
-- [ ] 确保 drafting graph 链路不依赖 `write_todos` 进度展示。
-- [ ] 增加日志 / trace 脱敏测试。
-- [ ] 新增 `tests/test_drafting_graph_observability.py`。
+- [x] 为 graph node 增加统一事件包装。
+- [x] 输出 `node_start`。
+- [x] 输出 `node_end`。
+- [x] 保留节点内 `react_step` / `react_converged` trace。
+- [x] 输出 `stage_retry`。
+- [x] 输出 `drafting_degraded`。
+- [x] 输出 `drafting_completed`。
+- [x] 将 `graph.astream(..., stream_mode="updates")` 转换为 `/agent` 可消费进度。
+- [x] 确保 drafting graph 链路不依赖 `write_todos` 进度展示。
+- [x] 增加日志 / trace 脱敏测试。
+- [x] 新增 `tests/test_drafting_graph_observability.py`。
 
 验收标准：
 

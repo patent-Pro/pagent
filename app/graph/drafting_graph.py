@@ -75,6 +75,13 @@ def run_patent_drafting_graph(
     incomplete = bool(final_state.get("drafting_incomplete")) or not output.get("complete_patent_md") or not output.get("summary_report_md")
     trace_events.extend(final_state.get("trace_events", []))
     trace_events.extend(_stage_trace_events(final_state))
+    if not incomplete:
+        trace_events.append(
+            {
+                "event": "drafting_completed",
+                "data": {"trace_thread_id": project_id, "completed_stages": list(final_state.get("artifacts", {}))},
+            }
+        )
     return {
         "status": "success",
         **output,
@@ -83,6 +90,22 @@ def run_patent_drafting_graph(
         "completed_stages": list(final_state.get("artifacts", {})),
         "trace_events": trace_events,
     }
+
+
+def stream_patent_drafting_graph_updates(
+    raw_input: str,
+    documents: list[dict[str, Any]] | None = None,
+    settings: Settings | None = None,
+    project_id: str = "temp_default",
+    executor: NodeExecutor | None = None,
+    llm_client: LLMClient | None = None,
+):
+    """运行 drafting graph 并返回 service 可消费进度事件。"""
+    result = run_patent_drafting_graph(raw_input, documents, settings, project_id, executor, llm_client)
+    progress_events = {"node_start", "node_end", "stage_retry", "drafting_degraded", "drafting_completed"}
+    for event in result.get("trace_events", []):
+        if event.get("event") in progress_events:
+            yield event
 
 
 def build_drafting_graph(settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: LLMClient | None = None):

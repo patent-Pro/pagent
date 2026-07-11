@@ -44,8 +44,18 @@ class DraftingGraphNodes:
         spec = self._tool_spec(stage, state["project_id"])
         source_key = DRAFTING_STAGE_SOURCES[stage]
         prompt = f"执行 {stage} 阶段,输入 artifact: {source_key}。"
+        start_event = _node_event("node_start", state, stage, source_key, "running")
         result = executor.run(prompt, [spec], resolve_node_budget(stage, self.settings), state["project_id"])
-        next_state: DraftState = {}
+        artifact_key = result.artifact_key or ""
+        end_event = _node_event(
+            "node_end",
+            state,
+            stage,
+            artifact_key,
+            "success" if result.done else "failed",
+            result.error,
+        )
+        next_state: DraftState = {"trace_events": [start_event, *sanitize_trace_events(result.trace_events), end_event]}
         if not result.done:
             next_state["drafting_incomplete"] = True
         if result.artifact_key:
@@ -59,6 +69,31 @@ class DraftingGraphNodes:
             if spec.name == stage:
                 return spec
         raise ValueError(f"unknown drafting stage: {stage}")
+
+
+def sanitize_trace_events(events: list[dict]) -> list[dict]:
+    """过滤节点内 trace 中可能包含正文的字段。"""
+    sanitized = []
+    for event in events:
+        data = dict(event.get("data", {}))
+        for key in ["prompt", "content", "raw_input", "api_key", "token"]:
+            data.pop(key, None)
+        sanitized.append({"event": str(event.get("event", "node_event")), "data": data})
+    return sanitized
+
+
+def _node_event(event: str, state: DraftState, stage: str, artifact_key: str, status: str, error: str | None = None) -> dict:
+    """构造 graph 节点观测事件。"""
+    data = {
+        "stage": stage,
+        "node": stage,
+        "artifact_key": artifact_key,
+        "status": status,
+        "trace_thread_id": state["trace_thread_id"],
+    }
+    if error:
+        data["error"] = error
+    return {"event": event, "data": data}
 
 
 def copy_state(state: DraftState, **updates: Any) -> DraftState:
