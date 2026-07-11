@@ -35,6 +35,13 @@ def test_default_settings_use_safe_local_values() -> None:
     assert settings.skill_dir == "app/skills_docs"
     assert settings.patent_search_top_k == 10
     assert settings.serpapi_api_key is None
+    assert settings.graph_enabled is True
+    assert settings.graph_checkpoint_dir == ""
+    assert settings.graph_parallel is True
+    assert settings.graph_stage_max_retries == 2
+    assert settings.graph_interrupt_after_outline is False
+    assert settings.graph_node_max_steps == 8
+    assert settings.graph_node_step_overrides == ""
     assert settings.llm_api_key is None
     assert settings.llm_base_url is None
     assert settings.llm_model == ""
@@ -154,6 +161,13 @@ def test_settings_read_llm_values_from_environment(monkeypatch) -> None:
     monkeypatch.setenv("PAGENT_SKILL_DIR", "custom_skills")
     monkeypatch.setenv("PAGENT_PATENT_SEARCH_TOP_K", "7")
     monkeypatch.setenv("PAGENT_SERPAPI_API_KEY", "serpapi-secret")
+    monkeypatch.setenv("PAGENT_GRAPH_ENABLED", "false")
+    monkeypatch.setenv("PAGENT_GRAPH_CHECKPOINT_DIR", "graph_checkpoints")
+    monkeypatch.setenv("PAGENT_GRAPH_PARALLEL", "false")
+    monkeypatch.setenv("PAGENT_GRAPH_STAGE_MAX_RETRIES", "0")
+    monkeypatch.setenv("PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE", "true")
+    monkeypatch.setenv("PAGENT_GRAPH_NODE_MAX_STEPS", "0")
+    monkeypatch.setenv("PAGENT_GRAPH_NODE_STEP_OVERRIDES", "patent_searcher=12,description_writer_part2=16")
     monkeypatch.setenv("PAGENT_LLM_TEMPERATURE", "0.3")
     monkeypatch.setenv("PAGENT_LLM_MAX_TOKENS", "1024")
     monkeypatch.setenv("PAGENT_LLM_TIMEOUT", "12.5")
@@ -246,6 +260,13 @@ def test_settings_read_llm_values_from_environment(monkeypatch) -> None:
     assert settings.skill_dir == "custom_skills"
     assert settings.patent_search_top_k == 7
     assert settings.serpapi_api_key == "serpapi-secret"
+    assert settings.graph_enabled is False
+    assert settings.graph_checkpoint_dir == "graph_checkpoints"
+    assert settings.graph_parallel is False
+    assert settings.graph_stage_max_retries == 0
+    assert settings.graph_interrupt_after_outline is True
+    assert settings.graph_node_max_steps == 0
+    assert settings.graph_node_step_overrides == "patent_searcher=12,description_writer_part2=16"
     assert settings.llm_temperature == 0.3
     assert settings.llm_max_tokens == 1024
     assert settings.llm_timeout == 12.5
@@ -348,6 +369,13 @@ def test_settings_do_not_expose_secret_values() -> None:
     assert public_values["subagent_timeout_seconds"] == "30"
     assert public_values["skill_dir"] == "app/skills_docs"
     assert public_values["patent_search_top_k"] == "10"
+    assert public_values["graph_enabled"] == "True"
+    assert public_values["graph_checkpoint_dir"] == ""
+    assert public_values["graph_parallel"] == "True"
+    assert public_values["graph_stage_max_retries"] == "2"
+    assert public_values["graph_interrupt_after_outline"] == "False"
+    assert public_values["graph_node_max_steps"] == "8"
+    assert public_values["graph_node_step_overrides"] == ""
     assert public_values["memory_enabled"] == "True"
     assert public_values["memory_db_path"] == "./pagent_memory.db"
     assert public_values["memory_history_window"] == "6"

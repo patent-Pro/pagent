@@ -38,28 +38,26 @@ docs(graph): 规划 R13 LangGraph 迁移任务
 
 任务清单：
 
-- [ ] 确认 `langgraph` 版本。
-- [ ] 确认是否引入 `langgraph-checkpoint-sqlite` 及版本。
-- [ ] 更新 `requirements.txt`。
-- [ ] 在 `Settings` 增加 `graph_enabled`，默认 `true`，环境变量 `PAGENT_GRAPH_ENABLED`。
-- [ ] 在 `Settings` 增加 `graph_checkpoint_dir`，默认 `""`，环境变量 `PAGENT_GRAPH_CHECKPOINT_DIR`。
-- [ ] 在 `Settings` 增加 `graph_parallel`，默认 `true`，环境变量 `PAGENT_GRAPH_PARALLEL`。
-- [ ] 在 `Settings` 增加 `graph_stage_max_retries`，默认 `2`，环境变量 `PAGENT_GRAPH_STAGE_MAX_RETRIES`。
-- [ ] 在 `Settings` 增加 `graph_interrupt_after_outline`，默认 `false`，环境变量 `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE`。
-- [ ] 在 `Settings` 增加 `graph_node_max_steps`，默认 `8`，环境变量 `PAGENT_GRAPH_NODE_MAX_STEPS`。
-- [ ] 在 `Settings` 增加 `graph_node_step_overrides`，默认 `""`，环境变量 `PAGENT_GRAPH_NODE_STEP_OVERRIDES`。
-- [ ] 在 `Settings` 增加 `graph_node_executor`，默认 `bounded_react`，环境变量 `PAGENT_GRAPH_NODE_EXECUTOR`。
-- [ ] 同步 `Settings` docstring。
-- [ ] 同步环境变量读取逻辑。
-- [ ] 同步 `to_public_dict()`。
-- [ ] 更新 `tests/test_core_config_logging.py` 覆盖默认值、env 覆盖、`false` / `0` 有效值、公开配置。
+- [x] 确认 `langgraph` 版本。
+- [x] 确认是否引入 `langgraph-checkpoint-sqlite` 及版本。
+- [x] 更新 `requirements.txt`。
+- [x] 在 `Settings` 增加 `graph_enabled`，默认 `true`，环境变量 `PAGENT_GRAPH_ENABLED`。
+- [x] 在 `Settings` 增加 `graph_checkpoint_dir`，默认 `""`，环境变量 `PAGENT_GRAPH_CHECKPOINT_DIR`。
+- [x] 在 `Settings` 增加 `graph_parallel`，默认 `true`，环境变量 `PAGENT_GRAPH_PARALLEL`。
+- [x] 在 `Settings` 增加 `graph_stage_max_retries`，默认 `2`，环境变量 `PAGENT_GRAPH_STAGE_MAX_RETRIES`。
+- [x] 在 `Settings` 增加 `graph_interrupt_after_outline`，默认 `false`，环境变量 `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE`。
+- [x] 在 `Settings` 增加 `graph_node_max_steps`，默认 `8`，环境变量 `PAGENT_GRAPH_NODE_MAX_STEPS`。
+- [x] 在 `Settings` 增加 `graph_node_step_overrides`，默认 `""`，环境变量 `PAGENT_GRAPH_NODE_STEP_OVERRIDES`。
+- [x] 同步 `Settings` docstring。
+- [x] 同步环境变量读取逻辑。
+- [x] 同步 `to_public_dict()`。
+- [x] 更新 `tests/test_core_config_logging.py` 覆盖默认值、env 覆盖、`false` / `0` 有效值、公开配置。
 
 验收标准：
 
 - 所有 `PAGENT_GRAPH_*` 配置均可从环境变量覆盖。
 - `False` / `0` 不会被 `arg or settings.xxx` 类写法吞掉。
 - `to_public_dict()` 包含非敏感 graph 配置。
-- `graph_node_executor=langchain_agent` 在未实现时有明确不可用语义。
 - 依赖文件与配置测试同步。
 
 验证命令：
@@ -90,7 +88,6 @@ feat(config): 增加 LangGraph 文书配置
 - [ ] 定义 `NodeExecutor` Protocol。
 - [ ] 实现 `BoundedReActExecutor`，封装现有 `BoundedReActLoop`。
 - [ ] 实现节点预算解析：默认 `graph_node_max_steps` + `graph_node_step_overrides`。
-- [ ] 为 `langchain_agent` executor 预留明确错误路径，不静默执行未验证链路。
 - [ ] 梳理 `SUBAGENT_DEFINITIONS` 的 `allowed_tools` 与 SPEC 工具白名单差异。
 - [ ] 让 graph 执行路径中的 workspace / 子代理可显式绑定 `project_id`。
 - [ ] 增加 fake executor 测试，避免真实 LLM。

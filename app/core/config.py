@@ -37,6 +37,13 @@ class Settings(BaseModel):
         skill_dir: Markdown 技能文档目录。
         patent_search_top_k: 专利检索默认返回条数。
         serpapi_api_key: SerpAPI Key,用于真实专利检索。
+        graph_enabled: drafting 链路是否启用 LangGraph 编排。
+        graph_checkpoint_dir: graph checkpoint 目录,空字符串表示内存模式。
+        graph_parallel: 是否启用 graph 并行分支。
+        graph_stage_max_retries: graph 阶段 artifact 审查重试上限。
+        graph_interrupt_after_outline: 是否预留大纲后中断点。
+        graph_node_max_steps: graph 节点内 ReAct 默认步数预算。
+        graph_node_step_overrides: graph 节点步数预算覆写配置。
         llm_base_url: OpenAI 兼容 LLM 端点地址,默认不配置。
         llm_model: 默认 LLM 模型名称。
         llm_api_key: 可选 LLM API Key,默认不配置。
@@ -135,6 +142,13 @@ class Settings(BaseModel):
     skill_dir: str = "app/skills_docs"
     patent_search_top_k: int = 10
     serpapi_api_key: str | None = Field(default=None, exclude=True)
+    graph_enabled: bool = True
+    graph_checkpoint_dir: str = ""
+    graph_parallel: bool = True
+    graph_stage_max_retries: int = 2
+    graph_interrupt_after_outline: bool = False
+    graph_node_max_steps: int = 8
+    graph_node_step_overrides: str = ""
     llm_base_url: str | None = None
     llm_model: str = ""
     llm_api_key: str | None = Field(default=None, exclude=True)
@@ -235,6 +249,13 @@ class Settings(BaseModel):
             "subagent_timeout_seconds": str(self.subagent_timeout_seconds),
             "skill_dir": self.skill_dir,
             "patent_search_top_k": str(self.patent_search_top_k),
+            "graph_enabled": str(self.graph_enabled),
+            "graph_checkpoint_dir": self.graph_checkpoint_dir,
+            "graph_parallel": str(self.graph_parallel),
+            "graph_stage_max_retries": str(self.graph_stage_max_retries),
+            "graph_interrupt_after_outline": str(self.graph_interrupt_after_outline),
+            "graph_node_max_steps": str(self.graph_node_max_steps),
+            "graph_node_step_overrides": self.graph_node_step_overrides,
             "llm_base_url": self.llm_base_url,
             "llm_model": self.llm_model,
             "llm_temperature": str(self.llm_temperature),
@@ -391,6 +412,13 @@ def get_settings() -> Settings:
         skill_dir=os.getenv("PAGENT_SKILL_DIR", "app/skills_docs"),
         patent_search_top_k=int(os.getenv("PAGENT_PATENT_SEARCH_TOP_K", "10")),
         serpapi_api_key=os.getenv("PAGENT_SERPAPI_API_KEY") or os.getenv("SERPAPI_API_KEY"),
+        graph_enabled=_get_bool_env("PAGENT_GRAPH_ENABLED", True),
+        graph_checkpoint_dir=os.getenv("PAGENT_GRAPH_CHECKPOINT_DIR", ""),
+        graph_parallel=_get_bool_env("PAGENT_GRAPH_PARALLEL", True),
+        graph_stage_max_retries=int(os.getenv("PAGENT_GRAPH_STAGE_MAX_RETRIES", "2")),
+        graph_interrupt_after_outline=_get_bool_env("PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE", False),
+        graph_node_max_steps=int(os.getenv("PAGENT_GRAPH_NODE_MAX_STEPS", "8")),
+        graph_node_step_overrides=os.getenv("PAGENT_GRAPH_NODE_STEP_OVERRIDES", ""),
         llm_base_url=os.getenv("PAGENT_LLM_BASE_URL"),
         llm_model=os.getenv("PAGENT_LLM_MODEL", ""),
         llm_api_key=os.getenv("PAGENT_LLM_API_KEY"),

@@ -198,7 +198,7 @@ class NodeExecutor(Protocol):
 首个实现：
 
 - `BoundedReActExecutor`：封装现有 `react_loop.py` / `react_policy.py` / `tool_registry.py`。
-- `LangChainAgentExecutor`：仅预留接口与配置枚举，待后续等价验证后独立实现。
+- `LangChainAgentExecutor`：仅保留为后续独立阶段的设计方向，本期不提供配置切换。
 
 执行器边界：
 
@@ -302,7 +302,6 @@ class NodeExecutor(Protocol):
 | `graph_interrupt_after_outline` | `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE` | `false` | 大纲后 HITL 中断预留开关 |
 | `graph_node_max_steps` | `PAGENT_GRAPH_NODE_MAX_STEPS` | `8` | 节点内 ReAct 步数预算全局默认值 |
 | `graph_node_step_overrides` | `PAGENT_GRAPH_NODE_STEP_OVERRIDES` | `""` | 按节点覆写步数预算，如 `patent_searcher=12,description_writer_part2=16` |
-| `graph_node_executor` | `PAGENT_GRAPH_NODE_EXECUTOR` | `bounded_react` | 节点执行器选择：`bounded_react` / `langchain_agent`（后者预留） |
 
 要求：
 
@@ -310,7 +309,6 @@ class NodeExecutor(Protocol):
 - 新增配置必须同步 `Settings` 默认值、环境变量读取、`to_public_dict()` 和测试。
 - 非敏感配置可进入 `to_public_dict()`。
 - 默认继承配置时使用 `settings.xxx if arg is None else arg`，不得使用会吞掉 `0` / `False` 的 `arg or settings.xxx`。
-- `graph_node_executor=langchain_agent` 在未完成等价验证前应返回明确不可用错误或保持预留，不得静默走未验证链路。
 
 ---
 
@@ -344,7 +342,6 @@ class NodeExecutor(Protocol):
    - 节点函数只依赖 `NodeExecutor` 接口，不直接调用 `react_loop`。
    - `BoundedReActExecutor` 能注入 fake LLM / fake tool。
    - 节点预算耗尽时返回失败结果，不抛出裸异常。
-   - `langchain_agent` 预留值未实现时返回明确不可用状态。
 
 3. 线性 StateGraph 测试
    - `PAGENT_GRAPH_ENABLED=true` 时 `patent_drafting` 走 graph。

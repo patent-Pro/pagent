@@ -205,14 +205,13 @@ SPEC.md
 
 - 确认 `langgraph` 和 `langgraph-checkpoint-sqlite` 是否引入及版本。
 - 更新 `requirements.txt`。
-- 在 `Settings` 增加 `graph_enabled`、`graph_checkpoint_dir`、`graph_parallel`、`graph_stage_max_retries`、`graph_interrupt_after_outline`、`graph_node_max_steps`、`graph_node_step_overrides`、`graph_node_executor`。
+- 在 `Settings` 增加 `graph_enabled`、`graph_checkpoint_dir`、`graph_parallel`、`graph_stage_max_retries`、`graph_interrupt_after_outline`、`graph_node_max_steps`、`graph_node_step_overrides`。
 - 同步环境变量读取、`to_public_dict()`、配置测试。
 
 验收标准：
 
 - 默认 `PAGENT_GRAPH_ENABLED=true`。
 - `PAGENT_GRAPH_PARALLEL=false`、`PAGENT_GRAPH_STAGE_MAX_RETRIES=0` 等有效值不会被吞掉。
-- `graph_node_executor=langchain_agent` 在未实现时有明确不可用语义。
 - 配置不包含敏感字段。
 
 验证命令：
