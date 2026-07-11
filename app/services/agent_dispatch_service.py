@@ -1,6 +1,7 @@
 from typing import Any
 
 from app.core.config import get_settings
+from app.graph.drafting_graph import run_patent_drafting_graph
 from app.memory.session_store import SessionMemoryStore, build_session_store
 from app.models.schemas import WorkflowState
 from app.nodes.drafting_leader import DraftingLeaderNode
@@ -242,7 +243,19 @@ class AgentDispatchService:
         Returns:
             drafting 成功输出或结构化失败结果。
         """
-        result = Orchestrator(nodes={"drafting_leader": DraftingLeaderNode(settings=get_settings())}).run(state, workflow_def)
+        settings = get_settings()
+        if settings.graph_enabled:
+            graph_result = run_patent_drafting_graph(
+                raw_input=state.normalized_input or state.raw_input,
+                documents=state.documents,
+                settings=settings,
+                project_id="temp_default",
+            )
+            for trace_event in graph_result.pop("trace_events", []):
+                state.add_trace_event(event=str(trace_event.get("event", "graph_event")), data=trace_event.get("data", {}))
+            return {**graph_result, "trace": state.trace}
+
+        result = Orchestrator(nodes={"drafting_leader": DraftingLeaderNode(settings=settings)}).run(state, workflow_def)
         if result.status != "success":
             return {"status": result.status, "errors": result.errors, "message": "专利文书生成暂时不可用,请稍后重试。"}
         return {"status": "success", **result.output, "trace": state.trace}

@@ -163,13 +163,13 @@ feat(graph): 专利文书生成迁移至线性图
 
 任务清单：
 
-- [ ] 修改 `AgentDispatchService._run_patent_drafting(...)`。
-- [ ] `settings.graph_enabled=True` 时调用 R13 graph runner。
-- [ ] `settings.graph_enabled=False` 时保留当前 `DraftingLeaderNode` + `Orchestrator` 路径。
-- [ ] 保持 service 返回结构兼容：`status`、artifact 字段、`drafting_incomplete`、`trace`。
-- [ ] 更新 `tests/test_patent_drafting_workflow.py` 覆盖默认 graph。
-- [ ] 保留 `tests/test_drafting_leader.py` 覆盖旧链路回退。
-- [ ] 确认 `qa` / `translation` 等非 drafting workflow 不受影响。
+- [x] 修改 `AgentDispatchService._run_patent_drafting(...)`。
+- [x] `settings.graph_enabled=True` 时调用 R13 graph runner。
+- [x] `settings.graph_enabled=False` 时保留当前 `DraftingLeaderNode` + `Orchestrator` 路径。
+- [x] 保持 service 返回结构兼容：`status`、artifact 字段、`drafting_incomplete`、`trace`。
+- [x] 更新 `tests/test_patent_drafting_workflow.py` 覆盖默认 graph。
+- [x] 保留 `tests/test_drafting_leader.py` 覆盖旧链路回退。
+- [x] 确认 `qa` / `translation` 等非 drafting workflow 不受影响。
 
 验收标准：
 
