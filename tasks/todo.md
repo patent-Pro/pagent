@@ -81,17 +81,17 @@ feat(config): 增加 LangGraph 文书配置
 
 任务清单：
 
-- [ ] 新增 `app/graph/__init__.py`。
-- [ ] 新增 `app/graph/node_executor.py`。
-- [ ] 定义 `Budget`。
-- [ ] 定义 `ExecutorResult`。
-- [ ] 定义 `NodeExecutor` Protocol。
-- [ ] 实现 `BoundedReActExecutor`，封装现有 `BoundedReActLoop`。
-- [ ] 实现节点预算解析：默认 `graph_node_max_steps` + `graph_node_step_overrides`。
-- [ ] 梳理 `SUBAGENT_DEFINITIONS` 的 `allowed_tools` 与 SPEC 工具白名单差异。
-- [ ] 让 graph 执行路径中的 workspace / 子代理可显式绑定 `project_id`。
-- [ ] 增加 fake executor 测试，避免真实 LLM。
-- [ ] 增加 project 隔离测试，证明不同 `project_id` artifact 不污染。
+- [x] 新增 `app/graph/__init__.py`。
+- [x] 新增 `app/graph/node_executor.py`。
+- [x] 定义 `Budget`。
+- [x] 定义 `ExecutorResult`。
+- [x] 定义 `NodeExecutor` Protocol。
+- [x] 实现 `BoundedReActExecutor`，封装现有 `BoundedReActLoop`。
+- [x] 实现节点预算解析：默认 `graph_node_max_steps` + `graph_node_step_overrides`。
+- [x] 梳理 `SUBAGENT_DEFINITIONS` 的 `allowed_tools` 与 SPEC 工具白名单差异。
+- [x] 让 graph 执行路径中的 workspace / 子代理可显式绑定 `project_id`。
+- [x] 增加 fake executor 测试，避免真实 LLM。
+- [x] 增加 project 隔离测试，证明不同 `project_id` artifact 不污染。
 
 验收标准：
 

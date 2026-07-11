@@ -44,13 +44,20 @@ SUBAGENT_DEFINITIONS = [
 class PatentDraftingSubagentTool:
     """专利文书 R12 子代理工具。"""
 
-    def __init__(self, definition: SubagentDefinition, settings: Settings | None = None, llm_client: LLMClient | None = None) -> None:
+    def __init__(
+        self,
+        definition: SubagentDefinition,
+        settings: Settings | None = None,
+        llm_client: LLMClient | None = None,
+        project_id: str | None = None,
+    ) -> None:
         """初始化子代理工具。
 
         Args:
             definition: 子代理定义。
             settings: 应用配置,未传入时读取全局配置。
             llm_client: 可注入 LLM 客户端,测试中用于避免真实外部调用。
+            project_id: 可选项目 ID,用于绑定 graph 案件工作区。
 
         Returns:
             无返回值。
@@ -58,7 +65,7 @@ class PatentDraftingSubagentTool:
         self.definition = definition
         self.settings = settings or get_settings()
         self.llm_client = llm_client or OpenAICompatibleClient(self.settings)
-        self.workspace = DraftWorkspaceTool(self.settings)
+        self.workspace = DraftWorkspaceTool(self.settings, project_id=project_id)
 
     def run(self, tool_input: dict) -> ToolObservation:
         """执行子代理生成并写入 R12 workspace artifact。
@@ -182,12 +189,17 @@ class PatentDraftingSubagentTool:
         )
 
 
-def build_patent_drafting_subagent_specs(settings: Settings | None = None, llm_client: LLMClient | None = None) -> list[ToolSpec]:
+def build_patent_drafting_subagent_specs(
+    settings: Settings | None = None,
+    llm_client: LLMClient | None = None,
+    project_id: str | None = None,
+) -> list[ToolSpec]:
     """构建 R12 专利文书子代理 ToolSpec 列表。
 
     Args:
         settings: 应用配置,未传入时读取全局配置。
         llm_client: 可注入 LLM 客户端。
+        project_id: 可选项目 ID,用于绑定 graph 案件工作区。
 
     Returns:
         9 个专利文书子代理工具注册元数据。
@@ -196,7 +208,7 @@ def build_patent_drafting_subagent_specs(settings: Settings | None = None, llm_c
     return [
         ToolSpec(
             name=definition.name,
-            runner=PatentDraftingSubagentTool(definition, current_settings, llm_client),
+            runner=PatentDraftingSubagentTool(definition, current_settings, llm_client, project_id=project_id),
             description=f"执行 R12 {definition.title} 子代理,只通过 workspace key 流转长正文。",
             input_schema={
                 "type": "object",
