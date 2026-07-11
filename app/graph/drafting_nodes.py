@@ -51,6 +51,8 @@ class DraftingGraphNodes:
             "stage_retries": dict(state["stage_retries"]),
             "drafting_incomplete": state["drafting_incomplete"] or not result.done,
             "trace_thread_id": state["trace_thread_id"],
+            "failed_stage": state.get("failed_stage"),
+            "trace_events": list(state["trace_events"]),
         }
         if result.artifact_key:
             next_state["artifacts"][stage] = result.artifact_key
@@ -73,6 +75,8 @@ def copy_state(state: DraftState, **updates: Any) -> DraftState:
         "stage_retries": dict(state["stage_retries"]),
         "drafting_incomplete": state["drafting_incomplete"],
         "trace_thread_id": state["trace_thread_id"],
+        "failed_stage": state.get("failed_stage"),
+        "trace_events": list(state["trace_events"]),
     }
     next_state.update(updates)
     return next_state

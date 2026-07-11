@@ -199,16 +199,16 @@ feat(graph): 默认接入文书生成图链路
 
 任务清单：
 
-- [ ] 新增 `app/graph/stage_check.py`。
-- [ ] 实现 artifact 存在且非空检查。
-- [ ] 将 writer / merger 后的检查建模为 graph conditional edge。
-- [ ] 使用 `stage_retries` 记录每阶段重试次数。
-- [ ] 失败且未超限时回到对应 node。
-- [ ] 超限时设置 `drafting_incomplete=True`。
-- [ ] 实现降级出口输出：失败阶段、已完成 artifact 清单、`drafting_incomplete=True`。
-- [ ] 确保降级出口不产出 `05_final/complete_patent.md`。
-- [ ] 记录 `stage_retry` 与 `drafting_degraded` trace。
-- [ ] 新增 `tests/test_drafting_graph_review.py`。
+- [x] 新增 `app/graph/stage_check.py`。
+- [x] 实现 artifact 存在且非空检查。
+- [x] 将 writer / merger 后的检查建模为 graph conditional edge。
+- [x] 使用 `stage_retries` 记录每阶段重试次数。
+- [x] 失败且未超限时回到对应 node。
+- [x] 超限时设置 `drafting_incomplete=True`。
+- [x] 实现降级出口输出：失败阶段、已完成 artifact 清单、`drafting_incomplete=True`。
+- [x] 确保降级出口不产出 `05_final/complete_patent.md`。
+- [x] 记录 `stage_retry` 与 `drafting_degraded` trace。
+- [x] 新增 `tests/test_drafting_graph_review.py`。
 
 验收标准：
 

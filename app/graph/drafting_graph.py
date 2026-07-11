@@ -5,6 +5,7 @@ from langgraph.graph import END, StateGraph
 from app.core.config import Settings, get_settings
 from app.graph.drafting_nodes import DraftingGraphNodes
 from app.graph.drafting_state import DRAFTING_ARTIFACT_FIELDS, DRAFTING_GRAPH_ORDER, DRAFTING_SOURCE_ARTIFACT_KEY, DraftState
+from app.graph.stage_check import StageCheck
 from app.graph.node_executor import NodeExecutor
 from app.tools.draft_workspace import DraftWorkspaceTool
 from app.tools.llm import LLMClient
@@ -48,12 +49,22 @@ def run_patent_drafting_graph(
         "stage_retries": {},
         "drafting_incomplete": False,
         "trace_thread_id": project_id,
+        "failed_stage": None,
+        "trace_events": [],
     }
     final_state = graph.invoke(initial_state, config={"configurable": {"thread_id": project_id}})
     output = _read_output_artifacts(workspace)
     incomplete = bool(final_state.get("drafting_incomplete")) or not output.get("complete_patent_md") or not output.get("summary_report_md")
+    trace_events.extend(final_state.get("trace_events", []))
     trace_events.extend(_stage_trace_events(final_state))
-    return {"status": "success", **output, "drafting_incomplete": incomplete, "trace_events": trace_events}
+    return {
+        "status": "success",
+        **output,
+        "drafting_incomplete": incomplete,
+        "failed_stage": final_state.get("failed_stage"),
+        "completed_stages": list(final_state.get("artifacts", {})),
+        "trace_events": trace_events,
+    }
 
 
 def build_drafting_graph(settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: LLMClient | None = None):
@@ -67,14 +78,27 @@ def build_drafting_graph(settings: Settings | None = None, executor: NodeExecuto
     Returns:
         已编译的 LangGraph graph。
     """
-    nodes = DraftingGraphNodes(settings, executor=executor, llm_client=llm_client)
+    current_settings = settings or get_settings()
+    nodes = DraftingGraphNodes(current_settings, executor=executor, llm_client=llm_client)
+    checks = StageCheck(current_settings)
     builder = StateGraph(DraftState)
     for stage in DRAFTING_GRAPH_ORDER:
+        check_node = _check_node_name(stage)
         builder.add_node(stage, _stage_runner(nodes, stage))
+        builder.add_node(check_node, _check_runner(checks, stage))
+        builder.add_edge(stage, check_node)
     builder.set_entry_point(DRAFTING_GRAPH_ORDER[0])
     for current, next_stage in zip(DRAFTING_GRAPH_ORDER, DRAFTING_GRAPH_ORDER[1:]):
-        builder.add_edge(current, next_stage)
-    builder.add_edge(DRAFTING_GRAPH_ORDER[-1], END)
+        builder.add_conditional_edges(
+            _check_node_name(current),
+            _route_runner(checks, current),
+            {"retry": current, "continue": next_stage, "degrade": END},
+        )
+    builder.add_conditional_edges(
+        _check_node_name(DRAFTING_GRAPH_ORDER[-1]),
+        _route_runner(checks, DRAFTING_GRAPH_ORDER[-1]),
+        {"retry": DRAFTING_GRAPH_ORDER[-1], "continue": END, "degrade": END},
+    )
     return builder.compile()
 
 
@@ -86,6 +110,31 @@ def _stage_runner(nodes: DraftingGraphNodes, stage: str):
         return nodes.run_stage(state, stage)
 
     return run
+
+
+def _check_runner(checks: StageCheck, stage: str):
+    """生成指定阶段的 artifact 检查 callable。"""
+
+    def run(state: DraftState) -> DraftState:
+        """执行单个阶段产物检查。"""
+        return checks.check(state, stage)
+
+    return run
+
+
+def _route_runner(checks: StageCheck, stage: str):
+    """生成指定阶段检查后的路由 callable。"""
+
+    def route(state: DraftState) -> str:
+        """返回 retry / continue / degrade 路由。"""
+        return checks.route(state, stage)
+
+    return route
+
+
+def _check_node_name(stage: str) -> str:
+    """返回阶段检查节点名称。"""
+    return f"{stage}_check"
 
 
 def _build_source_content(raw_input: str, documents: list[dict[str, Any]]) -> str:
