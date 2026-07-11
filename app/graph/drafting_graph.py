@@ -1,5 +1,9 @@
+import sqlite3
+from pathlib import Path
 from typing import Any
 
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, StateGraph
 
 from app.core.config import Settings, get_settings
@@ -9,6 +13,9 @@ from app.graph.stage_check import StageCheck
 from app.graph.node_executor import NodeExecutor
 from app.tools.draft_workspace import DraftWorkspaceTool
 from app.tools.llm import LLMClient
+
+
+_SQLITE_CHECKPOINT_CONNECTIONS: dict[str, sqlite3.Connection] = {}
 
 
 def run_patent_drafting_graph(
@@ -34,6 +41,17 @@ def run_patent_drafting_graph(
     """
     current_settings = settings or get_settings()
     workspace = DraftWorkspaceTool(current_settings, project_id=project_id)
+    existing_output = _read_output_artifacts(workspace)
+    if existing_output.get("complete_patent_md") and existing_output.get("summary_report_md"):
+        return {
+            "status": "success",
+            **existing_output,
+            "drafting_incomplete": False,
+            "failed_stage": None,
+            "completed_stages": [],
+            "trace_events": [{"event": "drafting_graph_resumed", "data": {"project_id": project_id}}],
+        }
+
     source = _build_source_content(raw_input, documents or [])
     written = workspace.run({"action": "write", "artifact_key": DRAFTING_SOURCE_ARTIFACT_KEY, "content": source})
     trace_events: list[dict[str, Any]] = [
@@ -95,7 +113,22 @@ def build_drafting_graph(settings: Settings | None = None, executor: NodeExecuto
         _add_parallel_edges(builder, checks)
     else:
         _add_sequential_edges(builder, checks)
-    return builder.compile()
+    return builder.compile(checkpointer=_build_checkpointer(current_settings))
+
+
+def _build_checkpointer(settings: Settings):
+    """根据配置构造 LangGraph checkpointer。"""
+    if not settings.graph_checkpoint_dir:
+        return MemorySaver()
+    checkpoint_dir = Path(settings.graph_checkpoint_dir)
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    db_path = checkpoint_dir / "drafting_graph.sqlite"
+    key = str(db_path.resolve())
+    connection = _SQLITE_CHECKPOINT_CONNECTIONS.get(key)
+    if connection is None:
+        connection = sqlite3.connect(key, check_same_thread=False)
+        _SQLITE_CHECKPOINT_CONNECTIONS[key] = connection
+    return SqliteSaver(connection)
 
 
 def _add_sequential_edges(builder: StateGraph, checks: StageCheck) -> None:

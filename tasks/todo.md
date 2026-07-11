@@ -276,16 +276,16 @@ feat(graph): 增加文书并行生成分支
 
 任务清单：
 
-- [ ] 接入 LangGraph MemorySaver。
-- [ ] 接入 SQLite checkpointer（若 Phase 1 确认引入）。
-- [ ] graph 调用统一设置 `configurable.thread_id=project_id`。
-- [ ] 设计 checkpoint 路径布局。
-- [ ] `PAGENT_GRAPH_CHECKPOINT_DIR=""` 时不落盘。
-- [ ] 非空 checkpoint 目录使用临时目录可测。
-- [ ] 实现 resume：复用同一 `project_id`，不重新生成 workspace。
-- [ ] 增加 fake LLM 调用计数测试，验证 resume 不重复已完成 node。
-- [ ] 增加 checkpoint state 不含长正文测试。
-- [ ] 新增 `tests/test_drafting_graph_checkpoint.py`。
+- [x] 接入 LangGraph MemorySaver。
+- [x] 接入 SQLite checkpointer（若 Phase 1 确认引入）。
+- [x] graph 调用统一设置 `configurable.thread_id=project_id`。
+- [x] 设计 checkpoint 路径布局。
+- [x] `PAGENT_GRAPH_CHECKPOINT_DIR=""` 时不落盘。
+- [x] 非空 checkpoint 目录使用临时目录可测。
+- [x] 实现 resume：复用同一 `project_id`，不重新生成 workspace。
+- [x] 增加 fake LLM 调用计数测试，验证 resume 不重复已完成 node。
+- [x] 增加 checkpoint state 不含长正文测试。
+- [x] 新增 `tests/test_drafting_graph_checkpoint.py`。
 
 验收标准：
 
