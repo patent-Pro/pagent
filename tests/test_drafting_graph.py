@@ -1,5 +1,6 @@
 from app.core.config import Settings
-from app.graph.node_executor import BoundedReActExecutor, Budget, parse_node_step_overrides, resolve_node_budget
+from app.graph.drafting_graph import run_patent_drafting_graph
+from app.graph.node_executor import BoundedReActExecutor, Budget, ExecutorResult, parse_node_step_overrides, resolve_node_budget
 from app.orchestrator.react_loop import ToolObservation
 from app.orchestrator.tool_registry import ToolSpec
 from app.tools.draft_workspace import DraftWorkspaceTool
@@ -90,3 +91,68 @@ def test_subagent_specs_bind_project_workspace(tmp_path) -> None:
     assert parsed_a.evidence[0]["content"] == "案件 A 解析"
     assert parsed_b.error == "artifact_not_found"
     assert "案件 A" in llm.calls[0]["prompt"]
+
+
+class RecordingExecutor:
+    """记录 graph node 执行顺序的 fake executor。"""
+
+    def __init__(self) -> None:
+        """初始化 fake executor。"""
+        self.calls: list[str] = []
+
+    def run(self, sop_prompt: str, tools: list[ToolSpec], budget: Budget, project_id: str) -> ExecutorResult:
+        """按工具名写入目标 artifact 并返回成功结果。"""
+        tool_name = tools[0].name
+        self.calls.append(tool_name)
+        observation = tools[0].runner.run({"source_artifact_key": _source_for(tool_name)})
+        if observation.error:
+            return ExecutorResult(done=False, error=observation.error)
+        artifact_key = observation.evidence[0]["artifact_key"]
+        return ExecutorResult(done=True, artifact_key=artifact_key)
+
+
+def test_linear_drafting_graph_runs_spec_order_and_returns_artifacts(tmp_path) -> None:
+    """线性 StateGraph 应按 SPEC 顺序执行 9 个子代理并返回旧 service 兼容字段。"""
+    settings = Settings(draft_workspace_dir=str(tmp_path), graph_node_max_steps=1)
+    executor = RecordingExecutor()
+
+    result = run_patent_drafting_graph(
+        raw_input="一种夹爪技术方案",
+        documents=[],
+        settings=settings,
+        project_id="temp_case_linear",
+        executor=executor,
+        llm_client=RecordingLLM("生成内容"),
+    )
+
+    assert result["status"] == "success"
+    assert result["drafting_incomplete"] is False
+    assert result["complete_patent_md"].startswith("# 完整专利文书")
+    assert result["summary_report_md"] == "生成内容"
+    assert executor.calls == [
+        "input_parser",
+        "patent_searcher",
+        "outline_generator",
+        "claims_writer",
+        "description_writer_part1",
+        "description_writer_part2",
+        "diagram_generator",
+        "abstract_writer",
+        "markdown_merger",
+    ]
+    assert all("生成内容" not in str(event.get("data", {})) for event in result["trace_events"])
+
+
+def _source_for(tool_name: str) -> str:
+    """返回测试用阶段输入 artifact。"""
+    return {
+        "input_parser": "01_input/raw_document.md",
+        "patent_searcher": "01_input/parsed_info.json",
+        "outline_generator": "01_input/parsed_info.json",
+        "claims_writer": "03_outline/patent_outline.md",
+        "description_writer_part1": "04_content/claims.md",
+        "description_writer_part2": "04_content/description.md",
+        "diagram_generator": "04_content/description.md",
+        "abstract_writer": "04_content/description.md",
+        "markdown_merger": "03_outline/patent_outline.md",
+    }[tool_name]

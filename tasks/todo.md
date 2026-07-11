@@ -122,17 +122,17 @@ feat(graph): 增加节点执行器抽象
 
 任务清单：
 
-- [ ] 新增 `app/graph/drafting_state.py`。
-- [ ] 定义 `DraftState`。
-- [ ] 定义 graph artifact 常量与阶段输出映射。
-- [ ] 新增 `app/graph/drafting_nodes.py`。
-- [ ] 实现 source artifact 写入节点或入口初始化逻辑。
-- [ ] 实现 9 个子代理 graph node 包装。
-- [ ] 新增 `app/graph/drafting_graph.py`。
-- [ ] 构建线性 `StateGraph`，先不接入并行、checkpoint 和 conditional retry。
-- [ ] 按 SPEC 顺序执行：`input_parser` → `patent_searcher` → `outline_generator` → `claims_writer` → `description_writer_part1` → `description_writer_part2` → `diagram_generator` → `abstract_writer` → `markdown_merger`。
-- [ ] 实现 graph 输出到旧 service 输出字段的转换函数。
-- [ ] 新增或更新 `tests/test_drafting_graph.py` 覆盖线性顺序、artifact key、state 轻量化。
+- [x] 新增 `app/graph/drafting_state.py`。
+- [x] 定义 `DraftState`。
+- [x] 定义 graph artifact 常量与阶段输出映射。
+- [x] 新增 `app/graph/drafting_nodes.py`。
+- [x] 实现 source artifact 写入节点或入口初始化逻辑。
+- [x] 实现 9 个子代理 graph node 包装。
+- [x] 新增 `app/graph/drafting_graph.py`。
+- [x] 构建线性 `StateGraph`，先不接入并行、checkpoint 和 conditional retry。
+- [x] 按 SPEC 顺序执行：`input_parser` → `patent_searcher` → `outline_generator` → `claims_writer` → `description_writer_part1` → `description_writer_part2` → `diagram_generator` → `abstract_writer` → `markdown_merger`。
+- [x] 实现 graph 输出到旧 service 输出字段的转换函数。
+- [x] 新增或更新 `tests/test_drafting_graph.py` 覆盖线性顺序、artifact key、state 轻量化。
 
 验收标准：
 
