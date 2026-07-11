@@ -25,6 +25,7 @@ R11/R12 已完成专利文书生成链路的工具与 Prompt 落地：
 ### 1.2 目标
 
 - 用 LangGraph `StateGraph` 显式建模 9 环节 DAG，每个子代理 = 一个 node，Leader 的「审查/重派」= conditional edge。
+- 每个子代理节点内部以**受限 ReAct**（复用 `react_loop.py` 底座）执行 R12 SOP Prompt：按节点配置工具白名单与步数/token/超时预算，Prompt 原文零改写；执行器抽象为统一 `NodeExecutor` 接口，bounded ReAct 为首个实现、LangChain `create_agent` 为预留实现（见 §3.8）。
 - State 只承载 `project_id` 与 artifact key，**长正文继续只走 `draft_workspace`**，维持指令/数据分离契约。
 - 案件工作空间（`temp_[uuid]/`）与 LangGraph `thread_id` 一一绑定，配合 checkpointer 实现每案件独立的可恢复执行状态。
 - `diagram_generator` 与 `abstract_writer` fan-out 并行，合流后进 `markdown_merger`。
@@ -46,7 +47,7 @@ R11/R12 已完成专利文书生成链路的工具与 Prompt 落地：
 | `app/tools/draft_workspace.py`   | `write/read/list/merge`，`temp_[uuid]/` 项目工作区，内存默认、磁盘可选 | **原样复用**                                                 |
 | `app/tools/subagents/`           | 9 个子代理工具，短结果契约                                   | **原样复用**，由 node 函数内部调用                           |
 | `app/prompts/subagents/`         | R12 规范 Prompt 最终稿                                       | **原样复用**                                                 |
-| `app/orchestrator/react_loop.py` | 受限 ReAct（步数/token/超时封顶）                            | 仅保留在 `patent_searcher` 节点内部                          |
+| `app/orchestrator/react_loop.py` | 受限 ReAct（步数/token/超时封顶）                            | 推广为全部子代理节点的标准执行器：每节点独立工具白名单 + 预算（见 §3.8） |
 | TodoList 中间件                  | 自研 `write_todos`，为 Leader 提供进度注入                   | 由 graph 节点状态 + `astream(updates)` 替代（见 §3.7）       |
 
 ## 3. 方案设计
@@ -101,7 +102,7 @@ graph TD
 说明：
 
 - 每个 writer 节点后均可挂 check 节点（图中仅示意 `claims_writer` 一处），check 逻辑统一实现为一个可复用的 `stage_check` 节点工厂。
-- `patent_searcher` 内部保留受限 ReAct 小循环（步数/token/超时封顶），对外仍表现为单个 graph node。
+- 每个节点内部是一次**受限 ReAct 运行**（见 §3.8），对外均表现为单个 graph node；`patent_searcher` 预算最大，`markdown_merger` 可退化为纯代码实现。
 
 ### 3.4 案件工作空间与 thread 绑定
 
@@ -114,6 +115,7 @@ graph TD
 
 - 每个 writer 节点后的 `stage_check`：调用 `draft_workspace` 的 `list` / `read` 校验目标 artifact 存在且非空。
 - 失败 → conditional edge 回到该 writer 节点重跑，`stage_retries[stage] += 1`，封顶 2 次（沿用 `max_loop_count=2` 习惯）。
+- 内外分工：节点内 ReAct 只负责按 SOP 产出 artifact（预算耗尽即返回失败），**不做质量重试**；质量/缺失重试统一由外层 conditional edge 负责，避免两层重试嵌套。
 - 超限 → 置 `drafting_incomplete = true`，跳转降级出口节点，输出已完成 artifact 清单与失败环节说明，不产出 `complete_patent.md`。
 - 所有重试与降级均落 trace（见 §3.7）。
 
@@ -129,21 +131,64 @@ graph TD
 - 面向 UI 的进度流：消费 `graph.astream(..., stream_mode="updates")`，逐节点产出进度更新，替代参考项目 TodoListMiddleware 的进度展示职责；自研 `write_todos` 在 drafting 链路中不再使用（其他链路不受影响）。
 - 重试事件记 `stage_retry`（附 `stage`、`attempt`），降级记 `drafting_degraded`（附 `failed_stage`、`artifacts_done`）。
 
+### 3.8 节点执行模式：图内受限 ReAct 节点
+
+整体流程固定由图承载，但每个子代理节点的**内部执行**为一次受限 ReAct 运行（复用 `react_loop.py` / `react_policy.py` / `tool_registry.py` 底座）。选择理由：
+
+- R12 SOP Prompt 原文为多步任务流（学习技能 → 读取风格指南 → 撰写 → 保存），天然假设子代理可调工具；单次调用模式需改写 Prompt，违反 R12「照搬不改写」约束。
+- 长文档按需读取而非全量预取，避免 `description_writer_part2` 等多输入节点顶爆上下文窗口。
+- `description_writer_part2` 的「逐实施例写 `tmp_*` 再 merge」为运行时数据驱动的多步操作，适合循环执行。
+
+每节点配置：
+
+| 节点                                                         | 工具白名单                                            | 步数预算              | 收敛判据                           |
+| ------------------------------------------------------------ | ----------------------------------------------------- | --------------------- | ---------------------------------- |
+| `input_parser`                                               | `office_to_md`、workspace write                       | 4-6                   | `01_input/parsed_info.json` 已写入 |
+| `patent_searcher`                                            | `patent_search`、`skill_loader`、workspace read/write | 8-12                  | `02_research/` 四份文档齐备        |
+| `outline_generator`                                          | `skill_loader`、workspace read/write                  | 5-8                   | `patent_outline.md` 已写入         |
+| `claims_writer` / `description_writer_part1` / `abstract_writer` / `diagram_generator` | `skill_loader`、workspace read/write                  | 6-10                  | 各自 output key 已写入             |
+| `description_writer_part2`                                   | `skill_loader`、workspace read/write/merge            | 12-16                 | `description.md` 已 merge 产出     |
+| `markdown_merger`                                            | workspace list/read/merge                             | 3-5（可退化为纯代码） | `complete_patent.md` 已产出        |
+
+规则：
+
+- 收敛判据统一为「目标 artifact 存在且非空」，由代码经 workspace 校验，不采信 LLM 自报 `done`。
+- 预算耗尽未产出 → 节点返回失败，交外层 `stage_check` 重试（重开干净的 ReAct 运行）；最坏耗时 = 外层重试上限 × 节点预算，可计算。
+- 工具白名单按节点收窄作为安全边界：writer 节点无 `patent_search`，merger 无 LLM 生成类工具。
+- 每步照常落 `react_step` / `react_converged` trace（对齐 R7.1/R8/R9）。
+
+**执行器抽象（强制约束）**：节点函数不得直接依赖 `react_loop`，必须通过统一的 `NodeExecutor` 接口调用执行器，为后续切换 LangChain `create_agent` 保留选项：
+
+```python
+class NodeExecutor(Protocol):
+    def run(self, sop_prompt: str, tools: list[ToolSpec],
+            budget: Budget, project_id: str) -> ExecutorResult: ...
+```
+
+- P1 交付首个实现 `BoundedReActExecutor`（封装 `react_loop`）。
+- 预留第二实现 `LangChainAgentExecutor`（封装 `create_agent`，作为子图嵌入外层 StateGraph）；切换时需补齐 token/超时预算 middleware、降级路径与 R8 trace callback 适配器，用同一套产物级测试验证等价后按配置切换，作为独立 R 阶段切片推进。
+- 工具层依赖 `ToolSpec` 已有的 `description` + `input_schema`，切换时只需一次性编写 `ToolSpec → LangChain tool` 转换器，全部节点复用。
+- 收敛判据、外层重试、验收测试均在执行器外部，不随执行器切换而变。
+
 ## 4. 配置契约（PAGENT_ 前缀，系统级）
 
-| 配置项                                 | 默认值  | 说明                                                         |
-| -------------------------------------- | ------- | ------------------------------------------------------------ |
-| `PAGENT_GRAPH_ENABLED`                 | `true`  | drafting 链路是否走 LangGraph；`false` 时回退旧 `drafting_leader`（迁移过渡期保留） |
-| `PAGENT_GRAPH_CHECKPOINT_DIR`          | 空      | 非空时使用 `SqliteSaver` 落盘 checkpoint；为空用 `MemorySaver` |
-| `PAGENT_GRAPH_PARALLEL`                | `true`  | 附图/摘要并行分支开关                                        |
-| `PAGENT_GRAPH_STAGE_MAX_RETRIES`       | `2`     | 单阶段 review 重试上限                                       |
-| `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE` | `false` | 大纲后 human-in-the-loop 中断开关（本阶段仅预留）            |
+| 配置项                                 | 默认值          | 说明                                                         |
+| -------------------------------------- | --------------- | ------------------------------------------------------------ |
+| `PAGENT_GRAPH_ENABLED`                 | `true`          | drafting 链路是否走 LangGraph；`false` 时回退旧 `drafting_leader`（迁移过渡期保留） |
+| `PAGENT_GRAPH_CHECKPOINT_DIR`          | 空              | 非空时使用 `SqliteSaver` 落盘 checkpoint；为空用 `MemorySaver` |
+| `PAGENT_GRAPH_PARALLEL`                | `true`          | 附图/摘要并行分支开关                                        |
+| `PAGENT_GRAPH_STAGE_MAX_RETRIES`       | `2`             | 单阶段 review 重试上限                                       |
+| `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE` | `false`         | 大纲后 human-in-the-loop 中断开关（本阶段仅预留）            |
+| `PAGENT_GRAPH_NODE_MAX_STEPS`          | `8`             | 节点内 ReAct 步数预算全局默认值                              |
+| `PAGENT_GRAPH_NODE_STEP_OVERRIDES`     | 空              | 按节点覆写步数预算，如 `patent_searcher=12,description_writer_part2=16` |
+| `PAGENT_GRAPH_NODE_EXECUTOR`           | `bounded_react` | 节点执行器选择：`bounded_react` ｜ `langchain_agent`（预留，待等价验证后开放） |
 
 ## 5. 迁移步骤（分阶段垂直切片）
 
 ### P1 — 线性平移
 
-- 将 `drafting_leader.run` 的 for 循环 1:1 翻译为线性 `StateGraph`（不做并行、不做 check 节点拆分），节点函数直接调用现有子代理工具。
+- 将 `drafting_leader.run` 的 for 循环 1:1 翻译为线性 `StateGraph`（不做并行、不做 check 节点拆分），节点函数以受限 ReAct 执行现有子代理 Prompt 与工具（§3.8），`markdown_merger` 可先用纯代码实现。
+- 定义 `NodeExecutor` 接口并交付 `BoundedReActExecutor`；节点函数只依赖接口，不直接引用 `react_loop`。
 - 验收：同一输入下产物 artifact 集合与旧链路一致；`PAGENT_GRAPH_ENABLED=false` 可完整回退。
 
 ### P2 — check 节点与重试边
@@ -173,6 +218,7 @@ graph TD
 - [ ]  断点续跑：中断后 resume 不重复已完成环节。
 - [ ]  并行分支开启/关闭产物一致。
 - [ ]  阶段失败重试封顶后正确降级，trace 完整。
+- [ ]  节点内 ReAct 预算耗尽未产出 artifact 时返回失败并由外层重试，不发生内外双层质量重试嵌套。
 - [ ]  `PAGENT_GRAPH_ENABLED=false` 时旧链路行为不变（回归测试通过）。
 - [ ]  默认测试不触网、不落盘（内存 workspace + MemorySaver）。
 
@@ -204,9 +250,17 @@ feat(obs): graph 节点观测事件与进度流
 
 ## 8. 风险与取舍
 
-| 风险                        | 影响                     | 缓解                                                         |
-| --------------------------- | ------------------------ | ------------------------------------------------------------ |
-| LangGraph 版本 API 变动较快 | 升级成本                 | 锁定版本；graph 构建集中在单一模块 `app/graph/drafting_graph.py` |
-| 并行节点同时调 LLM 触发限流 | 并行分支失败             | `PAGENT_GRAPH_PARALLEL=false` 退化开关；节点级重试           |
-| 双链路并存期行为漂移        | 回归困难                 | P1 起以产物对比测试锁定一致性；过渡期结束后删除旧链路        |
-| 确定性图丧失局部任务灵活性  | 「只重写权利要求」类需求 | 多入口点设计，按 `intent_router` 结果选择 entry point        |
+| 风险                                         | 影响                     | 缓解                                                         |
+| -------------------------------------------- | ------------------------ | ------------------------------------------------------------ |
+| LangGraph 版本 API 变动较快                  | 升级成本                 | 锁定版本；graph 构建集中在单一模块 `app/graph/drafting_graph.py` |
+| 并行节点同时调 LLM 触发限流                  | 并行分支失败             | `PAGENT_GRAPH_PARALLEL=false` 退化开关；节点级重试           |
+| 双链路并存期行为漂移                         | 回归困难                 | P1 起以产物对比测试锁定一致性；过渡期结束后删除旧链路        |
+| 确定性图丧失局部任务灵活性                   | 「只重写权利要求」类需求 | 多入口点设计，按 `intent_router` 结果选择 entry point        |
+| 每节点 ReAct 多次 LLM 决策调用推高成本与耗时 | 整案时长与 token 上升    | 步数预算封顶；`markdown_merger` 等简单节点退化为纯代码；后续可按节点评估降级为预取+单次调用 |
+
+|      |      |      |
+| ---- | ---- | ---- |
+|      |      |      |
+|      |      |      |
+|      |      |      |
+|      |      |      |
