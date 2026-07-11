@@ -1,211 +1,341 @@
-# Pagent R12 专利文书生成缺口修复 Todo
+# Pagent R13 LangGraph 文书生成迁移 Todo
 
-## Phase 0 — 需求命名与基础配置对齐
+## Phase 0 — 文档与需求对齐
 
-- [x] 确认并固定命名：`todo_prompt` / `todo`。
-  - 验收：计划、任务、后续测试和实现均不新增 `todo_middleware` / `write_todos` 命名。
-  - 验证：代码 review 或内容搜索。
-- [x] 更新 `app/core/config.py` 中 workspace、技能目录与 SerpAPI 配置。
-  - 验收：`draft_workspace_dir` 默认空字符串；`skill_dir` 默认 `app/skills_docs`；`patent_search_top_k` 默认 10；SerpAPI Key 从 `SERPAPI_API_KEY` / `PAGENT_SERPAPI_API_KEY` 或配置读取且标记为敏感。
-  - 验证：`conda run -n autoGLM pytest tests/test_core_config_logging.py`
-- [x] 更新 `to_public_dict()`。
-  - 验收：非敏感 R12 配置进入公开配置；敏感项不暴露。
-  - 验证：配置测试。
-- [x] 运行 P0 验证命令。
-  - 验收：配置测试与编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_core_config_logging.py && conda run -n autoGLM python -m compileall app tests`
+依赖：`SPEC.md`。
 
-## Phase 1 — `draft_workspace` 项目工作区
+- [x] 更新 `tasks/plan.md` 为 R13 LangGraph 迁移计划。
+- [x] 更新 `tasks/todo.md` 为 R13 垂直切片任务清单。
+- [ ] 人工审阅 `tasks/plan.md` 与 `tasks/todo.md` 是否与 `SPEC.md` 一致。
 
-- [x] 新增或改写 `tests/test_draft_workspace.py`。
-  - 验收：覆盖内存模式、磁盘模式、目录结构、`write` / `read` / `list` / `merge`、路径安全。
-  - 验证：`conda run -n autoGLM pytest tests/test_draft_workspace.py`
-- [x] 将 `DraftWorkspaceTool` 默认存储改为内存 key-store。
-  - 验收：`draft_workspace_dir=""` 时不创建磁盘目录或文件。
-  - 验证：workspace 测试。
-- [x] 支持磁盘落盘模式。
-  - 验收：`PAGENT_DRAFT_WORKSPACE_DIR` 非空时 artifact 落在 workspace 根目录内。
-  - 验证：workspace 测试。
-- [x] 支持项目工作区目录结构。
-  - 验收：逻辑目录包含 `01_input`、`02_research`、`03_outline`、`04_content`、`05_final`。
-  - 验证：workspace 测试。
-- [x] 支持相对路径 artifact key。
-  - 验收：允许 `04_content/abstract.md` 等 key；拒绝绝对路径、`..`、非法字符。
-  - 验证：workspace 路径安全测试。
-- [x] 实现 `list` 动作。
-  - 验收：可按 prefix 枚举目录下 artifact，供 Leader 审查缺文件。
-  - 验证：workspace list 测试。
-- [x] 实现 `merge` 动作。
-  - 验收：按输入顺序合并多个 artifact 并写入目标 key。
-  - 验证：workspace merge 测试。
-- [x] 更新 `ToolRegistry` 中 `draft_workspace` schema 与描述。
-  - 验收：schema 支持 `list` / `merge` 所需参数。
-  - 验证：tool registry 相关测试。
-- [x] 运行 P1 验证命令。
-  - 验收：workspace 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_draft_workspace.py && conda run -n autoGLM python -m compileall app tests`
+验收标准：
 
-## Phase 2 — `skill_loader` Markdown 技能文档
+- plan 覆盖依赖图、目标架构、任务切片、检查点、风险与开放决策。
+- todo 按可独立验证的 Phase 组织，并包含依赖、任务、验收标准、验证命令和建议提交信息。
+- 本阶段不修改源码、测试、依赖或配置。
 
-- [x] 新增或改写 `tests/test_skill_loader.py`。
-  - 验收：覆盖 Markdown 读取、白名单、缺失、路径穿越、拒绝 Python 源码。
-  - 验证：`conda run -n autoGLM pytest tests/test_skill_loader.py`
-- [x] 将 `SkillLoaderTool` 默认目录改为 `settings.skill_dir`。
-  - 验收：默认指向 `app/skills_docs`，不再指向 `app/skills`。
-  - 验证：skill_loader 测试。
-- [x] 将白名单文件改为 Markdown 技能文档。
-  - 验收：至少支持 `patent_drafting.md` 与 `mermaid.md`。
-  - 验证：skill_loader 测试。
-- [x] 增加 `app/skills_docs/` 必要技能文档。
-  - 验收：文档为领域知识 / SOP，不包含可执行 Python 源码。
-  - 验证：skill_loader 测试。
-- [x] 保留路径安全校验。
-  - 验收：未知技能、路径穿越、`.py` 请求均被拒绝。
-  - 验证：skill_loader 安全测试。
-- [x] 更新 `ToolRegistry` 中 `skill_loader` 描述。
-  - 验收：描述明确为 Markdown 技能文档加载。
-  - 验证：registry 测试或 review。
-- [x] 运行 P2 验证命令。
-  - 验收：skill_loader 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_skill_loader.py && conda run -n autoGLM python -m compileall app tests`
+验证命令：
 
-## Phase 3 — `patent_search` SerpAPI 检索接口与降级
+```bash
+# 本阶段只需人工审阅，不运行测试
+```
 
-- [x] 新增或改写 `tests/test_patent_search.py`。
-  - 验收：覆盖空 query、联网门控、SerpAPI Key 缺失、fake SerpAPI provider、Top-K、provider 异常、安全降级。
-  - 验证：`conda run -n autoGLM pytest tests/test_patent_search.py`
-- [x] 为 `PatentSearchTool` 增加 SerpAPI provider 注入点。
-  - 验收：测试可注入 fake SerpAPI provider，不访问真实网络。
-  - 验证：patent_search 测试。
-- [x] 支持 R12 输入参数。
-  - 验收：支持 `query`、`top_k`、`country`、`status`；默认 CN / GRANT / Top-K。
-  - 验证：patent_search 参数测试。
-- [x] 实现联网门控与 SerpAPI Key 缺失降级。
-  - 验收：`allow_network=False`、外部工具未授权或未配置 SerpAPI Key 时返回 skipped/degraded，不触网。
-  - 验证：patent_search 门控测试。
-- [x] 删除 fake evidence 行为并接入 SerpAPI 结果规范化。
-  - 验收：不再返回 `patent_search skipped: {query}` 伪 evidence；联网授权时从 SerpAPI 响应规范化出 title、publication_number、abstract、url、country、status、provenance。
-  - 验证：patent_search 测试。
-- [x] 更新 `ToolRegistry` 中 `patent_search` schema 与 SerpAPI 描述。
-  - 验收：schema 支持 `top_k`、`country`、`status`；描述明确后端为 SerpAPI。
-  - 验证：registry 测试或 review。
-- [x] 运行 P3 验证命令。
-  - 验收：patent_search 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_patent_search.py && conda run -n autoGLM python -m compileall app tests`
+建议提交信息：
 
-## Phase 3.5 — `todo` 工具与 `todo_prompt`
+```text
+docs(drafting): 规划 R13 LangGraph 迁移任务
+```
 
-- [x] 新增 `app/prompts/todo_prompt.py`。
-  - 验收：包含 R12 §4.2 的规划 prompt，工具名按用户要求改为 `todo`。
-  - 验证：prompt review 或 prompt 常量测试。
-- [x] 新增 `app/tools/todo.py`。
-  - 验收：工具名为 `todo`，输入完整 todo 列表。
-  - 验证：`conda run -n autoGLM pytest tests/test_todo_tool.py`
-- [x] 新增 `tests/test_todo_tool.py`。
-  - 验收：覆盖状态枚举、owner 隔离、完整列表覆盖、上下文渲染、非法状态拒绝。
-  - 验证：`conda run -n autoGLM pytest tests/test_todo_tool.py`
-- [x] 实现状态枚举校验。
-  - 验收：只允许 `pending`、`in_progress`、`done`。
-  - 验证：todo 工具测试。
-- [x] 实现 owner 隔离。
-  - 验收：Leader 与每个子代理 todo 状态互不污染。
-  - 验证：todo owner 测试。
-- [x] 实现 todo 上下文渲染。
-  - 验收：可将当前 todo 列表注入 Leader / 子代理上下文。
-  - 验证：todo 渲染测试。
-- [x] 注册 `todo` 工具。
-  - 验收：`ToolRegistry` 可获取 `todo`；不注册 `write_todos`。
-  - 验证：registry 测试。
-- [x] 运行 P3.5 验证命令。
-  - 验收：todo 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_todo_tool.py && conda run -n autoGLM python -m compileall app tests`
+---
 
-## Phase 4 — R12 Prompt 与 9 个真实子代理
+## Phase 1 — 配置与依赖基础
 
-- [x] 新增 `app/prompts/patent_drafting_leader.py`。
-  - 验收：包含 R12 §4.1 Leader Prompt 原文，语义不改写。
-  - 验证：prompt review。
-- [x] 新增 `app/prompts/subagents/` 下 9 个 prompt 模块。
-  - 验收：包含 R12 §4.3 - §4.11 原文；仅做工具名等价替换。
-  - 验证：prompt review 或常量存在测试。
-- [x] 改写 `tests/test_subagent_tools.py` 为 R12 契约。
-  - 验收：断言 9 个子代理、fake LLM 调用、workspace key 读写、短结果返回。
-  - 验证：`conda run -n autoGLM pytest tests/test_subagent_tools.py`
-- [x] 将 `SUBAGENT_DEFINITIONS` 改为 R12 9 环节。
-  - 验收：包含 `description_writer_part1` 与 `description_writer_part2`。
-  - 验证：subagent 测试。
-- [x] 实现子代理 LLM 调用或可注入 fake LLM。
-  - 验收：子代理不再通过拼标题生成内容；测试可证明 fake LLM 被调用。
-  - 验证：subagent fake LLM 测试。
-- [x] 为子代理配置受限工具集。
-  - 验收：不同角色只能访问规定工具，如 `patent_searcher` 可用 `patent_search`，写作类可用 `skill_loader`。
-  - 验证：subagent 工具权限测试。
-- [x] 子代理输出改为 R12 workspace key。
-  - 验收：输出写入 `01_input/parsed_info.json`、`02_research/*.md`、`03_outline/patent_outline.md`、`04_content/*.md`、`05_final/*.md`。
-  - 验证：subagent artifact 测试。
-- [x] 子代理返回短结果。
-  - 验收：返回 `{artifact_key, done, note?}`，不回传长 Markdown 正文。
-  - 验证：subagent 返回结构测试。
-- [x] 实现 `description_writer_part2` merge 行为。
-  - 验收：使用 workspace `merge` 合并说明书第一部分与具体实施方式临时文件。
-  - 验证：subagent part2 测试。
-- [x] 实现 `markdown_merger` merge 行为。
-  - 验收：按摘要、权利要求书、说明书、说明书附图顺序合并终稿。
-  - 验证：subagent merger 测试。
-- [x] 更新 `ToolRegistry` 注册 9 个子代理。
-  - 验收：默认 registry 可获取全部 9 个子代理工具。
-  - 验证：subagent registry 测试。
-- [x] 运行 P4 验证命令。
-  - 验收：subagent 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_subagent_tools.py && conda run -n autoGLM python -m compileall app tests`
+依赖：Phase 0。
 
-## Phase 5 — `drafting_leader` R12 编排审查
+任务清单：
 
-- [x] 改写 `tests/test_drafting_leader.py` 为 R12 顺序。
-  - 验收：断言 9 环节顺序、workspace list 审查、缺文件重试、最终输出 key。
-  - 验证：`conda run -n autoGLM pytest tests/test_drafting_leader.py`
-- [x] 将 Leader 工具顺序改为 R12 9 环节。
-  - 验收：顺序为 input_parser → patent_searcher → outline_generator → abstract_writer → claims_writer → description_writer_part1 → description_writer_part2 → diagram_generator → markdown_merger。
-  - 验证：leader 顺序测试。
-- [x] Leader 创建或初始化项目工作区。
-  - 验收：输入写入 `01_input/`，后续路径符合 R12 目录结构。
-  - 验证：leader workspace 测试。
-- [x] Leader 通过 `list` 审查每阶段输出。
-  - 验收：每个子代理后检查目标 artifact 是否存在。
-  - 验证：leader list 审查测试。
-- [x] Leader 实现缺文件重委托。
-  - 验收：缺失文件最多重试 5 次，超过后失败或标记 incomplete。
-  - 验证：leader retry 测试。
-- [x] Leader 接入 `todo`。
-  - 验收：Leader 可维护并注入自己的 todo 状态；不调用 `write_todos`。
-  - 验证：leader todo 测试。
-- [x] 更新 trace / 日志脱敏。
-  - 验收：trace 仅含工具名、artifact key、长度、状态、错误摘要。
-  - 验证：leader trace 测试。
-- [x] 更新 `tests/test_patent_drafting_workflow.py`。
-  - 验收：端到端使用 R12 key 和 9 环节产物。
-  - 验证：`conda run -n autoGLM pytest tests/test_patent_drafting_workflow.py`
-- [x] 运行 P5 验证命令。
-  - 验收：leader、workflow 测试和编译通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_drafting_leader.py tests/test_patent_drafting_workflow.py && conda run -n autoGLM python -m compileall app tests`
+- [ ] 确认 LangGraph 与 checkpoint 相关依赖版本。
+- [ ] 如需新增依赖，同步更新 `requirements.txt`。
+- [ ] 在 `Settings` 中新增 graph 通用配置，例如 graph 启用、并行启用、checkpoint 启用、checkpoint 路径等。
+- [ ] 同步环境变量读取，统一使用 `PAGENT_` 前缀。
+- [ ] 同步 `to_public_dict()`，只公开非敏感配置。
+- [ ] 更新配置测试，覆盖默认值、环境变量覆盖和公开配置。
 
-## Phase 6 — 端到端回归与收尾
+验收标准：
 
-- [x] 运行 R12 相关专项测试。
-  - 验收：workspace、skill_loader、patent_search、todo、subagent、leader、workflow 测试通过。
-  - 验证：`conda run -n autoGLM pytest tests/test_draft_workspace.py tests/test_skill_loader.py tests/test_patent_search.py tests/test_todo_tool.py tests/test_subagent_tools.py tests/test_drafting_leader.py tests/test_patent_drafting_workflow.py`
-- [x] 运行安全与附件回归。
-  - 验收：附件 / 检索数据中的 prompt injection 不改变行为；正文不进日志或 trace。
-  - 验证：相关 security / attachment 测试。
-- [x] 检查默认测试不触网、不调用真实外部 LLM。
-  - 验收：默认测试使用 fake LLM / fake provider。
-  - 验证：测试 review 或 monkeypatch 断言。
-- [x] 运行全量 pytest。
-  - 验收：全量测试通过。
-  - 验证：`conda run -n autoGLM pytest`
-- [x] 运行 compileall。
-  - 验收：`app` 和 `tests` 编译通过。
-  - 验证：`conda run -n autoGLM python -m compileall app tests`
-- [x] 检查 diff 无无关改动。
-  - 验收：无密钥、无临时文件、无调试代码、无未要求重构。
-  - 验证：`git status` / `git diff`
+- graph 配置默认值明确，默认走 R13 graph 链路但可回退旧链路。
+- `PAGENT_GRAPH_PARALLEL=false` 可用于顺序退化。
+- checkpoint 路径配置不泄露敏感信息。
+- 新增配置符合项目“全局配置只表达通用能力”的规范。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_core_config_logging.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(config): 增加 LangGraph 文书生成配置
+```
+
+---
+
+## Phase 2 — 线性 StateGraph 最小可用链路
+
+依赖：Phase 1。
+
+任务清单：
+
+- [ ] 新增 `app/graph/drafting_state.py`，定义轻量 `DraftState`。
+- [ ] 新增 `app/graph/drafting_nodes.py`，将既有 9 个子代理包装为 graph node。
+- [ ] 新增 `app/graph/drafting_graph.py`，构建线性 `StateGraph`。
+- [ ] 线性顺序复用 R12 子代理顺序，不引入并行和 checkpoint。
+- [ ] 新增 `tests/test_drafting_graph.py`，使用 fake LLM / fake tool 验证 node 顺序与 artifact key 更新。
+
+验收标准：
+
+- `DraftState` 只包含 `project_id`、`artifacts`、`stage_retries`、`drafting_incomplete`、`trace_thread_id` 等轻量字段。
+- graph node 不在 state 中保存长 Markdown 正文。
+- 线性 graph 可完成从 `input_parser` 到 `markdown_merger` 的最小链路。
+- 子代理短 observation 契约保持不变。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 增加线性 StateGraph 链路
+```
+
+---
+
+## Phase 3 — `project_id` / workspace / `thread_id` 绑定
+
+依赖：Phase 2。
+
+任务清单：
+
+- [ ] 明确 `project_id` 生成策略，解决 `temp_[uuid]` 与 `temp_{project_id}` 命名冲突。
+- [ ] 确保 service、graph state、workspace 与 trace 使用同一 `project_id`。
+- [ ] 为 checkpoint / trace 生成或传入稳定 `trace_thread_id`。
+- [ ] 避免默认 `project_id="default"` 导致并发任务污染。
+- [ ] 增加 project 隔离测试。
+
+验收标准：
+
+- 两次 drafting 运行不会写入同一默认 workspace。
+- artifact key 仍为相对路径，磁盘路径始终位于 workspace 根目录内。
+- `trace_thread_id` 可与 graph run、checkpoint 和日志关联。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_draft_workspace.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+fix(drafting): 绑定 graph 项目工作区标识
+```
+
+---
+
+## Phase 4 — service 分流与旧链路回退
+
+依赖：Phase 3。
+
+任务清单：
+
+- [ ] 在 `AgentDispatchService._run_patent_drafting(...)` 接入 graph 链路。
+- [ ] 使用配置控制默认 graph 与旧 `DraftingLeaderNode` 回退。
+- [ ] 保持现有 API 返回结构兼容。
+- [ ] 增加 graph 默认链路与旧链路回退测试。
+- [ ] 保留旧 Leader 相关回归测试，避免迁移中断。
+
+验收标准：
+
+- 默认配置下 `patent_drafting` 走 graph。
+- 关闭 graph 配置后走旧链路。
+- `/agent` 或 service 调用方不需要调整输入格式。
+- 旧链路回归仍通过。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_patent_drafting_workflow.py tests/test_drafting_leader.py tests/test_drafting_graph.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 默认接入 LangGraph 文书链路
+```
+
+---
+
+## Phase 5 — `stage_check`、重试与降级出口
+
+依赖：Phase 4。
+
+任务清单：
+
+- [ ] 新增 `app/graph/stage_check.py`。
+- [ ] 将阶段产物检查从旧 Leader 迁移为 graph node 或 conditional edge。
+- [ ] 按阶段检查必需 artifact 是否存在且非空。
+- [ ] 使用 `stage_retries` 记录阶段重试次数。
+- [ ] 达到上限后设置 `drafting_incomplete=True` 并进入安全降级出口。
+- [ ] 新增 `tests/test_drafting_graph_review.py`。
+
+验收标准：
+
+- 缺失 artifact 会重试对应阶段，而不是继续合并终稿。
+- 超过重试上限时返回明确 incomplete 状态和原因。
+- 不在日志 / trace 中输出长正文。
+- stage_check 行为可单元测试。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph_review.py
+conda run -n autoGLM pytest tests/test_drafting_graph.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 增加 graph 阶段检查与降级
+```
+
+---
+
+## Phase 6 — 附图 / 摘要并行分支
+
+依赖：Phase 5。
+
+任务清单：
+
+- [ ] 将 `abstract_writer` 与 `diagram_generator` 调整为可并行分支。
+- [ ] 在 `markdown_merger` 前增加汇合点。
+- [ ] 支持 `PAGENT_GRAPH_PARALLEL=false` 时顺序退化。
+- [ ] 增加并行 DAG 与顺序退化测试。
+
+验收标准：
+
+- 并行开启时，摘要与附图分支互不依赖同一可变正文 state。
+- 并行关闭时，执行顺序稳定、测试可复现。
+- 合并前两个分支产物均经过 stage_check。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_review.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 支持摘要附图并行生成
+```
+
+---
+
+## Phase 7 — checkpoint 与断点续跑
+
+依赖：Phase 6。
+
+任务清单：
+
+- [ ] 确认是否引入 `langgraph-checkpoint-sqlite`。
+- [ ] 接入 checkpoint saver，并由配置控制启用。
+- [ ] 设计 SQLite checkpoint 路径布局。
+- [ ] 将 `trace_thread_id` 作为 checkpoint thread 关联字段。
+- [ ] 增加 resume 测试，覆盖中断后从 checkpoint 继续。
+- [ ] 确认测试产生的 checkpoint 文件使用临时目录并可清理。
+
+验收标准：
+
+- checkpoint 关闭时不产生持久文件。
+- checkpoint 开启时可按 `thread_id` 恢复。
+- resume 不重复已完成阶段的 workspace 写入。
+- checkpoint 路径不与不同 `project_id` 冲突。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph_checkpoint.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 增加 graph checkpoint 续跑
+```
+
+---
+
+## Phase 8 — 观测性与 graph updates 进度流
+
+依赖：Phase 7。
+
+任务清单：
+
+- [ ] 将 LangGraph updates 转换为既有 `/agent` 进度事件。
+- [ ] 定义稳定事件名，例如 `drafting_graph_stage_started`、`drafting_graph_stage_completed`、`drafting_graph_stage_failed`。
+- [ ] 日志字段保持结构化，包含 stage、event、artifact_key、duration_ms、status、trace_thread_id。
+- [ ] 避免记录长正文、密钥、隐私数据或完整外部检索内容。
+- [ ] 新增 `tests/test_drafting_graph_observability.py`。
+
+验收标准：
+
+- `/agent` 进度格式兼容既有 UI / 调用方。
+- 每个关键阶段都有 started / completed / failed 事件。
+- 日志与 trace 可通过 `trace_thread_id` 关联。
+- 测试证明长正文不会进入事件 payload。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph_observability.py
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+feat(drafting): 输出 graph 进度观测事件
+```
+
+---
+
+## Phase 9 — 端到端回归与发布检查
+
+依赖：Phase 8。
+
+任务清单：
+
+- [ ] 运行 graph 专项测试。
+- [ ] 运行旧链路回归测试。
+- [ ] 运行 workspace、subagent、workflow 相关测试。
+- [ ] 运行全量 pytest。
+- [ ] 运行 compileall。
+- [ ] 检查 diff，确认无密钥、临时文件、无关重构或未要求改动。
+- [ ] 人工检查默认 graph、旧链路回退、并行退化、checkpoint、observability 是否都有测试覆盖。
+
+验收标准：
+
+- R13 graph 链路端到端生成最终 artifact key。
+- 旧链路可通过配置回退并保持回归通过。
+- 默认测试不依赖真实网络或真实外部 LLM。
+- 全量测试与编译通过。
+
+验证命令：
+
+```bash
+conda run -n autoGLM pytest tests/test_drafting_graph.py
+conda run -n autoGLM pytest tests/test_drafting_graph_review.py
+conda run -n autoGLM pytest tests/test_drafting_graph_checkpoint.py
+conda run -n autoGLM pytest tests/test_drafting_graph_observability.py
+conda run -n autoGLM pytest tests/test_drafting_leader.py tests/test_patent_drafting_workflow.py tests/test_subagent_tools.py tests/test_draft_workspace.py
+conda run -n autoGLM pytest
+conda run -n autoGLM python -m compileall app tests scripts
+```
+
+建议提交信息：
+
+```text
+test(drafting): 完成 R13 graph 回归验证
+```
