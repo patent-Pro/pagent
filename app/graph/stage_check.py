@@ -74,20 +74,15 @@ class StageCheck:
         """根据审查结果选择继续、重试或降级出口。"""
         if state.get("failed_stage") == stage:
             return "degrade"
-        if state["stage_retries"].get(stage, 0) > 0 and stage not in state["artifacts"]:
+        artifact_key = DRAFTING_STAGE_OUTPUTS[stage]
+        observation = DraftWorkspaceTool(self.settings, project_id=state["project_id"]).run(
+            {"action": "read", "artifact_key": artifact_key}
+        )
+        content = "" if observation.error or not observation.evidence else str(observation.evidence[0].get("content") or "")
+        if state["stage_retries"].get(stage, 0) > 0 and not content.strip():
             return "retry"
         return "continue"
 
     def _copy_state(self, state: DraftState, **updates) -> DraftState:
-        """复制 graph state 并应用更新。"""
-        next_state: DraftState = {
-            "project_id": state["project_id"],
-            "artifacts": dict(state["artifacts"]),
-            "stage_retries": dict(state["stage_retries"]),
-            "drafting_incomplete": state["drafting_incomplete"],
-            "trace_thread_id": state["trace_thread_id"],
-            "failed_stage": state.get("failed_stage"),
-            "trace_events": list(state["trace_events"]),
-        }
-        next_state.update(updates)
-        return next_state
+        """返回只包含本节点变更的 state 增量。"""
+        return updates

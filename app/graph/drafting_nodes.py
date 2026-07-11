@@ -45,17 +45,11 @@ class DraftingGraphNodes:
         source_key = DRAFTING_STAGE_SOURCES[stage]
         prompt = f"执行 {stage} 阶段,输入 artifact: {source_key}。"
         result = executor.run(prompt, [spec], resolve_node_budget(stage, self.settings), state["project_id"])
-        next_state: DraftState = {
-            "project_id": state["project_id"],
-            "artifacts": dict(state["artifacts"]),
-            "stage_retries": dict(state["stage_retries"]),
-            "drafting_incomplete": state["drafting_incomplete"] or not result.done,
-            "trace_thread_id": state["trace_thread_id"],
-            "failed_stage": state.get("failed_stage"),
-            "trace_events": list(state["trace_events"]),
-        }
+        next_state: DraftState = {}
+        if not result.done:
+            next_state["drafting_incomplete"] = True
         if result.artifact_key:
-            next_state["artifacts"][stage] = result.artifact_key
+            next_state["artifacts"] = {stage: result.artifact_key}
         return next_state
 
     def _tool_spec(self, stage: str, project_id: str) -> ToolSpec:

@@ -239,13 +239,13 @@ feat(graph): 增加阶段审查重试边
 
 任务清单：
 
-- [ ] 在 `description_writer_part2` 后 fan-out 到 `diagram_generator` 与 `abstract_writer`。
-- [ ] 配置 `artifacts` reducer / merge 规则，避免并行写覆盖。
-- [ ] 为 `diagram_generator` 与 `abstract_writer` 分别挂 `stage_check`。
-- [ ] fan-in 后执行 `markdown_merger`。
-- [ ] 实现 `PAGENT_GRAPH_PARALLEL=false` 顺序退化。
-- [ ] 增加并行 / 顺序产物一致性测试。
-- [ ] 增加 merger fan-in 后执行测试。
+- [x] 在 `description_writer_part2` 后 fan-out 到 `diagram_generator` 与 `abstract_writer`。
+- [x] 配置 `artifacts` reducer / merge 规则，避免并行写覆盖。
+- [x] 为 `diagram_generator` 与 `abstract_writer` 分别挂 `stage_check`。
+- [x] fan-in 后执行 `markdown_merger`。
+- [x] 实现 `PAGENT_GRAPH_PARALLEL=false` 顺序退化。
+- [x] 增加并行 / 顺序产物一致性测试。
+- [x] 增加 merger fan-in 后执行测试。
 
 验收标准：
 

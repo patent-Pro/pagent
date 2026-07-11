@@ -113,7 +113,7 @@ class RecordingExecutor:
 
 def test_linear_drafting_graph_runs_spec_order_and_returns_artifacts(tmp_path) -> None:
     """线性 StateGraph 应按 SPEC 顺序执行 9 个子代理并返回旧 service 兼容字段。"""
-    settings = Settings(draft_workspace_dir=str(tmp_path), graph_node_max_steps=1)
+    settings = Settings(draft_workspace_dir=str(tmp_path), graph_node_max_steps=1, graph_parallel=False)
     executor = RecordingExecutor()
 
     result = run_patent_drafting_graph(

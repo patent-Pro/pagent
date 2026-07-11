@@ -88,6 +88,18 @@ def build_drafting_graph(settings: Settings | None = None, executor: NodeExecuto
         builder.add_node(check_node, _check_runner(checks, stage))
         builder.add_edge(stage, check_node)
     builder.set_entry_point(DRAFTING_GRAPH_ORDER[0])
+    if current_settings.graph_parallel:
+        builder.add_node("parallel_start", _identity_runner)
+        builder.add_node("diagram_generator_ready", _identity_runner)
+        builder.add_node("abstract_writer_ready", _identity_runner)
+        _add_parallel_edges(builder, checks)
+    else:
+        _add_sequential_edges(builder, checks)
+    return builder.compile()
+
+
+def _add_sequential_edges(builder: StateGraph, checks: StageCheck) -> None:
+    """按配置关闭并行时添加顺序阶段边。"""
     for current, next_stage in zip(DRAFTING_GRAPH_ORDER, DRAFTING_GRAPH_ORDER[1:]):
         builder.add_conditional_edges(
             _check_node_name(current),
@@ -99,7 +111,52 @@ def build_drafting_graph(settings: Settings | None = None, executor: NodeExecuto
         _route_runner(checks, DRAFTING_GRAPH_ORDER[-1]),
         {"retry": DRAFTING_GRAPH_ORDER[-1], "continue": END, "degrade": END},
     )
-    return builder.compile()
+
+
+def _add_parallel_edges(builder: StateGraph, checks: StageCheck) -> None:
+    """添加附图和摘要并行生成后的 fan-in 边。"""
+    sequential_pairs = [
+        ("input_parser", "patent_searcher"),
+        ("patent_searcher", "outline_generator"),
+        ("outline_generator", "claims_writer"),
+        ("claims_writer", "description_writer_part1"),
+        ("description_writer_part1", "description_writer_part2"),
+    ]
+    for current, next_stage in sequential_pairs:
+        builder.add_conditional_edges(
+            _check_node_name(current),
+            _route_runner(checks, current),
+            {"retry": current, "continue": next_stage, "degrade": END},
+        )
+    builder.add_conditional_edges(
+        _check_node_name("description_writer_part2"),
+        _route_runner(checks, "description_writer_part2"),
+        {"retry": "description_writer_part2", "continue": "parallel_start", "degrade": END},
+    )
+    builder.add_edge("parallel_start", "diagram_generator")
+    builder.add_edge("parallel_start", "abstract_writer")
+    builder.add_conditional_edges(
+        _check_node_name("diagram_generator"),
+        _route_runner(checks, "diagram_generator"),
+        {"retry": "diagram_generator", "continue": "diagram_generator_ready", "degrade": END},
+    )
+    builder.add_conditional_edges(
+        _check_node_name("abstract_writer"),
+        _route_runner(checks, "abstract_writer"),
+        {"retry": "abstract_writer", "continue": "abstract_writer_ready", "degrade": END},
+    )
+    builder.add_edge("diagram_generator_ready", "markdown_merger")
+    builder.add_edge("abstract_writer_ready", "markdown_merger")
+    builder.add_conditional_edges(
+        _check_node_name("markdown_merger"),
+        _route_runner(checks, "markdown_merger"),
+        {"retry": "markdown_merger", "continue": END, "degrade": END},
+    )
+
+
+def _identity_runner(state: DraftState) -> DraftState:
+    """原样传递 state,用于并行 fan-out / fan-in 占位节点。"""
+    return state
 
 
 def _stage_runner(nodes: DraftingGraphNodes, stage: str):

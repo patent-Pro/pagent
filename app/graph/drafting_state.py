@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
 
 DRAFTING_SOURCE_ARTIFACT_KEY = "01_input/raw_document.md"
@@ -48,7 +48,29 @@ DRAFTING_ARTIFACT_FIELDS: dict[str, str] = {
 }
 
 
-class DraftState(TypedDict):
+def merge_dict(left: dict | None, right: dict | None) -> dict:
+    """合并并行分支写入的字典 state。"""
+    merged = dict(left or {})
+    merged.update(right or {})
+    return merged
+
+
+def merge_list(left: list | None, right: list | None) -> list:
+    """合并并行分支写入的列表 state。"""
+    return [*(left or []), *(right or [])]
+
+
+def keep_value(left, right):
+    """并行分支写入相同控制字段时保留最新有效值。"""
+    return left if right is None else right
+
+
+def merge_bool(left: bool | None, right: bool | None) -> bool:
+    """合并并行分支布尔状态。"""
+    return bool(left) or bool(right)
+
+
+class DraftState(TypedDict, total=False):
     """专利文书 graph 轻量状态。
 
     Args:
@@ -64,10 +86,10 @@ class DraftState(TypedDict):
         只包含 artifact key 和控制字段的 graph state。
     """
 
-    project_id: str
-    artifacts: dict[str, str]
-    stage_retries: dict[str, int]
-    drafting_incomplete: bool
-    trace_thread_id: str
-    failed_stage: str | None
-    trace_events: list[dict]
+    project_id: Annotated[str, keep_value]
+    artifacts: Annotated[dict[str, str], merge_dict]
+    stage_retries: Annotated[dict[str, int], merge_dict]
+    drafting_incomplete: Annotated[bool, merge_bool]
+    trace_thread_id: Annotated[str, keep_value]
+    failed_stage: Annotated[str | None, keep_value]
+    trace_events: Annotated[list[dict], merge_list]
