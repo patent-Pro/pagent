@@ -453,7 +453,7 @@ def build_drafting_langchain_tool_specs(node_name: str, settings: Settings | Non
         ),
         "file_extract": ToolSpec(
             name="file_extract",
-            runner=FileExtractTool(current_settings),
+            runner=FileExtractTool(current_settings, project_id=project_id),
             description="抽取本地附件正文,用于把外部文件转换为可写入 workspace 的文本。",
             input_schema=FILE_EXTRACT_INPUT_SCHEMA,
         ),

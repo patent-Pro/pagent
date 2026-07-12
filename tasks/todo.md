@@ -106,26 +106,26 @@ feat(tools): 增加 LangChain 工具白名单
 
 任务清单：
 
-- [ ] 保留现有 txt / md / docx / pptx 抽取能力。
-- [ ] 增加 PDF 抽取。
-- [ ] 扫描件 / 空 PDF 返回 `empty_extraction`。
-- [ ] 增加 HTTPS URL 抽取。
-- [ ] URL 抽取受 `allow_network` 门控。
-- [ ] 实现仅允许 HTTPS。
-- [ ] 拒绝私网 / 环回 / 链路本地 / metadata IP。
-- [ ] 重定向后复校验目标地址。
-- [ ] 实现 content-type 限制。
-- [ ] 实现响应体积限制。
-- [ ] 实现下载超时限制。
-- [ ] URL 下载到系统临时目录，抽取后清理。
-- [ ] 原始 PDF 不进入 workspace。
-- [ ] 同一 `project_id` 内按 URL hash 做临时缓存。
-- [ ] 确保缓存不跨案件。
-- [ ] 新增 / 更新 `tests/test_file_extract.py`。
-- [ ] 保持 `tests/test_attachment_extract.py` 通过。
-- [ ] 如新增 PDF 依赖，同步更新 `requirements.txt`。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_file_extract.py tests/test_attachment_extract.py`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 保留现有 txt / md / docx / pptx 抽取能力。
+- [x] 增加 PDF 抽取。
+- [x] 扫描件 / 空 PDF 返回 `empty_extraction`。
+- [x] 增加 HTTPS URL 抽取。
+- [x] URL 抽取受 `allow_network` 门控。
+- [x] 实现仅允许 HTTPS。
+- [x] 拒绝私网 / 环回 / 链路本地 / metadata IP。
+- [x] 重定向后复校验目标地址。
+- [x] 实现 content-type 限制。
+- [x] 实现响应体积限制。
+- [x] 实现下载超时限制。
+- [x] URL 下载到系统临时目录，抽取后清理。
+- [x] 原始 PDF 不进入 workspace。
+- [x] 同一 `project_id` 内按 URL hash 做临时缓存。
+- [x] 确保缓存不跨案件。
+- [x] 新增 / 更新 `tests/test_file_extract.py`。
+- [x] 保持 `tests/test_attachment_extract.py` 通过。
+- [x] 如新增 PDF 依赖，同步更新 `requirements.txt`。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_file_extract.py tests/test_attachment_extract.py`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
