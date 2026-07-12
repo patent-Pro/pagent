@@ -248,28 +248,28 @@ refactor(graph): 收口文书生成服务入口
 
 任务清单：
 
-- [ ] 不大改 prompt 主体语义，仅校正工具名。
-- [ ] 盘点 prompt 中引用的工具名。
-- [ ] 将 prompt 内工具名对齐真实注册工具。
-- [ ] 删除或替换 `office_to_md` 残留工具名。
-- [ ] 删除或替换 MCP 残留工具名。
-- [ ] 删除或替换 subagent wrapper 旧工具名表述。
-- [ ] 为工具名对齐增加 prompt 测试或快照断言。
-- [ ] `markdown_merger` 阶段拆成代码拼接与只读评审两步。
-- [ ] 代码拼接按固定顺序合并章节。
-- [ ] 代码拼接落盘 `complete_patent.md`。
-- [ ] 代码拼接失败即节点失败。
-- [ ] 只读评审执行一次 LLM 调用。
-- [ ] 只读评审读取合并后全文 + 大纲。
-- [ ] 只读评审产出 `summary_report.md`。
-- [ ] `summary_report.md` 包含完整性核对。
-- [ ] `summary_report.md` 包含跨节一致性问题清单。
-- [ ] `summary_report.md` 包含给人审的关注点提示。
-- [ ] 确保只读评审永不回写正文。
-- [ ] 确保只读评审发现问题也不触发自动重写。
-- [ ] 确保问题留给人审决断，不引入额外质量重试层。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_langchain_tools.py`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 不大改 prompt 主体语义，仅校正工具名。
+- [x] 盘点 prompt 中引用的工具名。
+- [x] 将 prompt 内工具名对齐真实注册工具。
+- [x] 删除或替换 `office_to_md` 残留工具名。
+- [x] 删除或替换 MCP 残留工具名。
+- [x] 删除或替换 subagent wrapper 旧工具名表述。
+- [x] 为工具名对齐增加 prompt 测试或快照断言。
+- [x] `markdown_merger` 阶段拆成代码拼接与只读评审两步。
+- [x] 代码拼接按固定顺序合并章节。
+- [x] 代码拼接落盘 `complete_patent.md`。
+- [x] 代码拼接失败即节点失败。
+- [x] 只读评审执行一次 LLM 调用。
+- [x] 只读评审读取合并后全文 + 大纲。
+- [x] 只读评审产出 `summary_report.md`。
+- [x] `summary_report.md` 包含完整性核对。
+- [x] `summary_report.md` 包含跨节一致性问题清单。
+- [x] `summary_report.md` 包含给人审的关注点提示。
+- [x] 确保只读评审永不回写正文。
+- [x] 确保只读评审发现问题也不触发自动重写。
+- [x] 确保问题留给人审决断，不引入额外质量重试层。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_langchain_tools.py`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 

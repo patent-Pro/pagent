@@ -1,4 +1,6 @@
 from app.core.config import Settings
+from app.prompts.subagents.input_parser_prompt import INPUT_PARSER_PROMPT
+from app.prompts.subagents.patent_searcher_prompt import PATENT_SEARCHER_PROMPT
 from app.orchestrator.react_loop import ToolObservation
 from app.orchestrator.tool_registry import (
     build_drafting_langchain_tools,
@@ -84,6 +86,16 @@ def test_patent_search_preserves_pdf_field() -> None:
 
     assert observation.error is None
     assert observation.evidence[0]["pdf"] == "https://patents.example/CN123.pdf"
+
+
+def test_drafting_prompts_reference_registered_tool_names_only() -> None:
+    """drafting prompt 中不应残留已下线工具名。"""
+    prompt_text = "\n".join([INPUT_PARSER_PROMPT, PATENT_SEARCHER_PROMPT])
+
+    assert "office_to_md" not in prompt_text
+    assert "MCP" not in prompt_text
+    assert "file_extract" in prompt_text
+    assert "patent_search" in prompt_text
 
 
 def test_build_drafting_langchain_tools_returns_invokable_tools() -> None:

@@ -1,9 +1,11 @@
 from typing import Any
 
 from app.core.config import Settings, get_settings
-from app.graph.drafting_state import DRAFTING_STAGE_SOURCES, DraftState
-from app.graph.node_executor import NodeExecutor, resolve_node_budget
-from app.orchestrator.tool_registry import build_drafting_langchain_tool_specs
+from app.graph.drafting_state import DRAFTING_STAGE_OUTPUTS, DRAFTING_STAGE_SOURCES, DraftState
+from app.graph.node_executor import ExecutorResult, NodeExecutor, resolve_node_budget
+from app.orchestrator.tool_registry import ToolSpec, build_drafting_langchain_tool_specs
+from app.prompts.subagents.markdown_merger_prompt import build_markdown_merger_review_prompt
+from app.tools.draft_workspace import DraftWorkspaceTool
 
 
 class DraftingGraphNodes:
@@ -39,10 +41,13 @@ class DraftingGraphNodes:
 
             executor = LangChainAgentExecutor(self.settings)
         source_key = DRAFTING_STAGE_SOURCES[stage]
-        prompt = f"执行 {stage} 阶段,输入 artifact: {source_key}。"
         tools = build_drafting_langchain_tool_specs(stage, settings=self.settings, project_id=state["project_id"])
         start_event = _node_event("node_start", state, stage, source_key, "running")
-        result = executor.run(prompt, tools, resolve_node_budget(stage, self.settings), state["project_id"])
+        if stage == "markdown_merger":
+            result = self._run_markdown_merger(state, executor, tools)
+        else:
+            prompt = f"执行 {stage} 阶段,输入 artifact: {source_key}。"
+            result = executor.run(prompt, tools, resolve_node_budget(stage, self.settings), state["project_id"])
         artifact_key = result.artifact_key or ""
         end_event = _node_event(
             "node_end",
@@ -58,6 +63,50 @@ class DraftingGraphNodes:
         if result.artifact_key:
             next_state["artifacts"] = {stage: result.artifact_key}
         return next_state
+
+    def _run_markdown_merger(self, state: DraftState, executor: NodeExecutor, tools: list[ToolSpec]) -> ExecutorResult:
+        """先代码合并终稿,再执行只读评审生成报告。
+
+        Args:
+            state: 当前 graph state。
+            executor: 只读评审使用的节点执行器。
+            tools: markdown_merger 阶段允许使用的工具列表。
+
+        Returns:
+            markdown_merger 阶段执行结果;合并失败或评审失败时返回失败。
+        """
+        workspace = DraftWorkspaceTool(self.settings, project_id=state["project_id"])
+        merged = workspace.run(
+            {
+                "action": "merge",
+                "source_artifact_keys": [
+                    "04_content/abstract.md",
+                    "04_content/claims.md",
+                    "04_content/description.md",
+                    "04_content/figures.md",
+                ],
+                "output_artifact_key": DRAFTING_STAGE_OUTPUTS["markdown_merger"],
+            }
+        )
+        if merged.error:
+            return ExecutorResult(done=False, error=merged.error)
+        prompt = build_markdown_merger_review_prompt(
+            outline=_read_workspace_text(workspace, "03_outline/patent_outline.md"),
+            complete_patent=_read_workspace_text(workspace, DRAFTING_STAGE_OUTPUTS["markdown_merger"]),
+        )
+        review = executor.run(prompt, tools, resolve_node_budget("markdown_merger", self.settings), state["project_id"])
+        if not review.done:
+            return review
+        return ExecutorResult(done=True, artifact_key=DRAFTING_STAGE_OUTPUTS["markdown_merger"], trace_events=review.trace_events)
+
+
+def _read_workspace_text(workspace: DraftWorkspaceTool, artifact_key: str) -> str:
+    """读取 workspace 文本,缺失时返回空字符串。"""
+    observation = workspace.run({"action": "read", "artifact_key": artifact_key})
+    if observation.error or not observation.evidence:
+        return ""
+    return str(observation.evidence[0].get("content") or "")
+
 
 def sanitize_trace_events(events: list[dict]) -> list[dict]:
     """过滤节点内 trace 中可能包含正文的字段。"""
