@@ -22,8 +22,23 @@ def test_agent_api_routes_translation() -> None:
     assert payload["disclaimer"] == DISCLAIMER
 
 
-def test_agent_api_routes_patent_drafting() -> None:
-    """统一 Agent API 应返回 drafting Markdown 产物。"""
+def test_agent_api_routes_patent_drafting(monkeypatch) -> None:
+    """统一 Agent API 应返回 graph drafting Markdown 产物。"""
+
+    class StubAgentDispatchService:
+        """测试用 drafting 成功 dispatch 服务。"""
+
+        def dispatch(self, raw_input, claims_draft=None, session_id=None, attachment_ids=None):
+            """返回 drafting 成功响应。"""
+            return {
+                "status": "success",
+                "intent": "patent_drafting",
+                "workflow": "patent_drafting",
+                "complete_patent_md": "# 完整专利文书\n\n正文",
+                "drafting_incomplete": False,
+            }
+
+    monkeypatch.setattr(routes, "AgentDispatchService", StubAgentDispatchService)
     client = TestClient(app)
 
     response = client.post("/agent", json={"raw_input": "请生成专利文书"})

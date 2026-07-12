@@ -44,10 +44,11 @@ def test_patent_drafting_workflow_uses_graph_by_default(tmp_path, monkeypatch) -
     assert "drafting_graph_stage_completed" in [event["event"] for event in result["trace"]]
 
 
-def test_patent_drafting_workflow_generates_markdown_artifacts_when_graph_disabled(tmp_path, monkeypatch) -> None:
-    """关闭 graph 时 patent_drafting 应回退旧 Leader 链路。"""
+def test_patent_drafting_workflow_uses_graph_even_when_graph_disabled(tmp_path, monkeypatch) -> None:
+    """关闭 graph 配置时 patent_drafting 仍应走 graph-only 服务入口。"""
     from app.core.config import Settings
 
+    runner = RecordingGraphRunner()
     monkeypatch.setattr(
         "app.services.agent_dispatch_service.get_settings",
         lambda: Settings(
@@ -58,6 +59,7 @@ def test_patent_drafting_workflow_generates_markdown_artifacts_when_graph_disabl
             graph_enabled=False,
         ),
     )
+    monkeypatch.setattr("app.services.agent_dispatch_service.run_patent_drafting_graph", runner)
     service = AgentDispatchService()
 
     result = service.dispatch("请根据一种夹爪控制方法生成专利文书")
@@ -65,12 +67,9 @@ def test_patent_drafting_workflow_generates_markdown_artifacts_when_graph_disabl
     assert result["status"] == "success"
     assert result["intent"] == "patent_drafting"
     assert result["workflow"] == "patent_drafting"
-    assert result["abstract_md"].startswith("# 摘要")
-    assert result["claims_md"].startswith("# 权利要求")
-    assert result["description_md"].startswith("# 说明书")
-    assert result["figures_md"].startswith("# 附图说明")
-    assert result["complete_patent_md"].startswith("# 完整专利文书")
+    assert result["complete_patent_md"] == "# Graph 完整专利文书"
     assert result["drafting_incomplete"] is False
+    assert len(runner.calls) == 1
 
 
 def test_patent_drafting_workflow_consumes_uploaded_documents(tmp_path, monkeypatch) -> None:

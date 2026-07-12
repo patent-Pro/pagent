@@ -325,20 +325,20 @@ refactor(graph): 下线文书旧 ReAct 链路
 
 任务清单：
 
-- [ ] 运行 `conda run -n autoGLM pytest`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
-- [ ] 检查默认测试不触网。
-- [ ] 检查默认测试不调用真实 LLM。
-- [ ] 检查 state / checkpoint / trace 不含长正文。
-- [ ] 检查敏感字段不进日志 / trace / public config。
-- [ ] 检查工具调用 trace。
-- [ ] 检查 artifact 缺失重试。
-- [ ] 检查断点续跑。
-- [ ] 检查实时进度流。
-- [ ] 检查 file_extract URL 安全。
-- [ ] 检查 workspace / checkpoint 生命周期。
-- [ ] 如有新增依赖，确认 `requirements.txt` 已同步。
-- [ ] 检查 R14 物理删除共享旧 ReAct 文件若未执行，已记录为 deferred / 需确认项。
+- [x] 运行 `conda run -n autoGLM pytest`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 检查默认测试不触网。
+- [x] 检查默认测试不调用真实 LLM。
+- [x] 检查 state / checkpoint / trace 不含长正文。
+- [x] 检查敏感字段不进日志 / trace / public config。
+- [x] 检查工具调用 trace。
+- [x] 检查 artifact 缺失重试。
+- [x] 检查断点续跑。
+- [x] 检查实时进度流。
+- [x] 检查 file_extract URL 安全。
+- [x] 检查 workspace / checkpoint 生命周期。
+- [x] 如有新增依赖，确认 `requirements.txt` 已同步。
+- [x] 检查 R14 物理删除共享旧 ReAct 文件若未执行，已记录为 deferred / 需确认项。
 
 验收标准：
 
