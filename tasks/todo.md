@@ -147,20 +147,20 @@ feat(tools): 增强文件抽取安全能力
 
 任务清单：
 
-- [ ] `DraftingGraphNodes.run_stage()` 改用 `LangChainAgentExecutor`。
-- [ ] 移除 writer nodes 对单个子代理 `ToolSpec` 的调用。
-- [ ] 按节点注入 SOP prompt。
-- [ ] 按节点注入 LangChain 工具白名单。
-- [ ] 按节点解析和传入 budget。
-- [ ] 输出继续转为 graph state artifact key。
-- [ ] 保持 `stage_check` artifact 非空收敛语义。
-- [ ] 并行节点使用各自工具集，互不共享消息态。
-- [ ] 更新 graph fake executor / fake chat model 测试。
-- [ ] 确认 LLM 配置缺失时显式失败，外层可重试 / 降级。
-- [ ] 确认 QA ReAct 测试通过。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_langchain_model.py tests/test_langchain_tools.py`。
-- [ ] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] `DraftingGraphNodes.run_stage()` 改用 `LangChainAgentExecutor`。
+- [x] 移除 writer nodes 对单个子代理 `ToolSpec` 的调用。
+- [x] 按节点注入 SOP prompt。
+- [x] 按节点注入 LangChain 工具白名单。
+- [x] 按节点解析和传入 budget。
+- [x] 输出继续转为 graph state artifact key。
+- [x] 保持 `stage_check` artifact 非空收敛语义。
+- [x] 并行节点使用各自工具集，互不共享消息态。
+- [x] 更新 graph fake executor / fake chat model 测试。
+- [x] 确认 LLM 配置缺失时显式失败，外层可重试 / 降级。
+- [x] 确认 QA ReAct 测试通过。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_langchain_model.py tests/test_langchain_tools.py`。
+- [x] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 

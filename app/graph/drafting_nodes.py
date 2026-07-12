@@ -3,28 +3,25 @@ from typing import Any
 from app.core.config import Settings, get_settings
 from app.graph.drafting_state import DRAFTING_STAGE_SOURCES, DraftState
 from app.graph.node_executor import NodeExecutor, resolve_node_budget
-from app.orchestrator.tool_registry import ToolSpec
-from app.tools.llm import LLMClient
-from app.tools.subagents import build_patent_drafting_subagent_specs
+from app.orchestrator.tool_registry import build_drafting_langchain_tool_specs
 
 
 class DraftingGraphNodes:
     """专利文书 StateGraph 节点集合。"""
 
-    def __init__(self, settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: LLMClient | None = None) -> None:
+    def __init__(self, settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: object | None = None) -> None:
         """初始化 graph 节点集合。
 
         Args:
             settings: 应用配置,未传入时读取全局配置。
             executor: 节点执行器,测试中可注入 fake executor。
-            llm_client: 可选 LLM client,用于构建子代理工具。
+            llm_client: 兼容旧调用签名的保留参数,LangChain 路径不使用。
 
         Returns:
             无返回值。
         """
         self.settings = settings or get_settings()
         self.executor = executor
-        self.llm_client = llm_client
 
     def run_stage(self, state: DraftState, stage: str) -> DraftState:
         """执行单个子代理 graph 阶段。
@@ -38,14 +35,14 @@ class DraftingGraphNodes:
         """
         executor = self.executor
         if executor is None:
-            from app.graph.node_executor import BoundedReActExecutor
+            from app.graph.langchain_executor import LangChainAgentExecutor
 
-            executor = BoundedReActExecutor(self.settings)
-        spec = self._tool_spec(stage, state["project_id"])
+            executor = LangChainAgentExecutor(self.settings)
         source_key = DRAFTING_STAGE_SOURCES[stage]
         prompt = f"执行 {stage} 阶段,输入 artifact: {source_key}。"
+        tools = build_drafting_langchain_tool_specs(stage, settings=self.settings, project_id=state["project_id"])
         start_event = _node_event("node_start", state, stage, source_key, "running")
-        result = executor.run(prompt, [spec], resolve_node_budget(stage, self.settings), state["project_id"])
+        result = executor.run(prompt, tools, resolve_node_budget(stage, self.settings), state["project_id"])
         artifact_key = result.artifact_key or ""
         end_event = _node_event(
             "node_end",
@@ -61,15 +58,6 @@ class DraftingGraphNodes:
         if result.artifact_key:
             next_state["artifacts"] = {stage: result.artifact_key}
         return next_state
-
-    def _tool_spec(self, stage: str, project_id: str) -> ToolSpec:
-        """读取指定阶段的子代理工具规格。"""
-        specs = build_patent_drafting_subagent_specs(self.settings, llm_client=self.llm_client, project_id=project_id)
-        for spec in specs:
-            if spec.name == stage:
-                return spec
-        raise ValueError(f"unknown drafting stage: {stage}")
-
 
 def sanitize_trace_events(events: list[dict]) -> list[dict]:
     """过滤节点内 trace 中可能包含正文的字段。"""

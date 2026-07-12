@@ -6,7 +6,7 @@ from langchain.chat_models import init_chat_model
 
 from app.core.config import Settings, get_settings
 from app.graph.node_executor import Budget, ExecutorResult
-from app.orchestrator.tool_registry import ToolSpec
+from app.orchestrator.tool_registry import ToolSpec, build_langchain_tool
 
 
 AgentFactory = Callable[..., Any]
@@ -99,9 +99,9 @@ def _to_langchain_tools(tools: list[ToolSpec]) -> list[Any]:
         tools: 当前节点工具规格列表。
 
     Returns:
-        LangChain create_agent 可消费的工具列表。P1 尚未引入 wrapper,因此返回空列表。
+        LangChain create_agent 可消费的工具列表。
     """
-    return []
+    return [build_langchain_tool(spec.name, spec.runner, spec.description, spec.input_schema) for spec in tools if spec.enabled]
 
 
 def _artifact_key_from_agent_output(output: Any) -> str | None:
