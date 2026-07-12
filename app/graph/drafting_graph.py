@@ -1,3 +1,4 @@
+import asyncio
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -100,12 +101,110 @@ def stream_patent_drafting_graph_updates(
     executor: NodeExecutor | None = None,
     llm_client: LLMClient | None = None,
 ):
-    """运行 drafting graph 并返回 service 可消费进度事件。"""
-    result = run_patent_drafting_graph(raw_input, documents, settings, project_id, executor, llm_client)
-    progress_events = {"node_start", "node_end", "stage_retry", "drafting_degraded", "drafting_completed"}
-    for event in result.get("trace_events", []):
-        if event.get("event") in progress_events:
-            yield event
+    """消费 graph updates 实时返回 service 可消费进度事件。
+
+    Args:
+        raw_input: 用户输入或规范化后的技术交底内容。
+        documents: 附件文档列表。
+        settings: 应用配置,未传入时读取全局配置。
+        project_id: 案件工作区 ID,同时作为 graph thread 语义 ID。
+        executor: 可选节点执行器,测试中用于避免真实 LLM。
+        llm_client: 兼容旧调用签名的可选 LLM client。
+
+    Yields:
+        node_start、node_end、stage_retry、drafting_degraded、drafting_completed 或 drafting_failed 事件。
+    """
+    yield from _run_async_stream(_astream_patent_drafting_graph_updates(raw_input, documents, settings, project_id, executor, llm_client))
+
+
+async def _astream_patent_drafting_graph_updates(
+    raw_input: str,
+    documents: list[dict[str, Any]] | None,
+    settings: Settings | None,
+    project_id: str,
+    executor: NodeExecutor | None,
+    llm_client: LLMClient | None,
+):
+    """异步消费 compiled graph updates 并转换为进度事件。"""
+    current_settings = settings or get_settings()
+    workspace = DraftWorkspaceTool(current_settings, project_id=project_id)
+    written = workspace.run({"action": "write", "artifact_key": DRAFTING_SOURCE_ARTIFACT_KEY, "content": _build_source_content(raw_input, documents or [])})
+    if written.error:
+        yield {"event": "drafting_failed", "data": {"trace_thread_id": project_id, "error": written.error}}
+        return
+    graph = build_drafting_graph(current_settings, executor=executor, llm_client=llm_client)
+    initial_state: DraftState = {
+        "project_id": project_id,
+        "artifacts": {},
+        "stage_retries": {},
+        "drafting_incomplete": False,
+        "trace_thread_id": project_id,
+        "failed_stage": None,
+        "trace_events": [],
+    }
+    final_state: dict[str, Any] = {}
+    try:
+        async for update in graph.astream(initial_state, config={"configurable": {"thread_id": project_id}}, stream_mode="updates"):
+            for event in _progress_events_from_update(update):
+                yield event
+            final_state = _merge_update_state(final_state, update)
+    except Exception as exc:
+        yield {"event": "drafting_failed", "data": {"trace_thread_id": project_id, "error": type(exc).__name__}}
+        return
+    output = _read_output_artifacts(workspace)
+    incomplete = bool(final_state.get("drafting_incomplete")) or not output.get("complete_patent_md") or not output.get("summary_report_md")
+    if not incomplete:
+        yield {"event": "drafting_completed", "data": {"trace_thread_id": project_id, "completed_stages": list(final_state.get("artifacts", {}))}}
+
+
+def _run_async_stream(async_iter):
+    """在同步生成器中逐项消费异步 graph stream。"""
+    loop = asyncio.new_event_loop()
+    try:
+        iterator = async_iter.__aiter__()
+        while True:
+            try:
+                yield loop.run_until_complete(iterator.__anext__())
+            except StopAsyncIteration:
+                break
+    finally:
+        loop.close()
+
+
+def _progress_events_from_update(update: Any) -> list[dict[str, Any]]:
+    """从 LangGraph update chunk 中提取进度事件。"""
+    progress_events = {"node_start", "node_end", "stage_retry", "drafting_degraded"}
+    events: list[dict[str, Any]] = []
+    for state_delta in _iter_update_states(update):
+        for event in state_delta.get("trace_events", []) if isinstance(state_delta, dict) else []:
+            if event.get("event") in progress_events:
+                events.append(event)
+    return events
+
+
+def _iter_update_states(update: Any):
+    """遍历 update chunk 中各节点返回的 state delta。"""
+    if isinstance(update, dict):
+        for value in update.values():
+            if isinstance(value, dict):
+                yield value
+
+
+def _merge_update_state(state: dict[str, Any], update: Any) -> dict[str, Any]:
+    """按 graph reducer 语义近似合并 stream update state。"""
+    merged = dict(state)
+    for delta in _iter_update_states(update):
+        if "artifacts" in delta:
+            merged["artifacts"] = {**merged.get("artifacts", {}), **delta.get("artifacts", {})}
+        if "stage_retries" in delta:
+            merged["stage_retries"] = {**merged.get("stage_retries", {}), **delta.get("stage_retries", {})}
+        if "trace_events" in delta:
+            merged["trace_events"] = [*merged.get("trace_events", []), *delta.get("trace_events", [])]
+        if delta.get("drafting_incomplete"):
+            merged["drafting_incomplete"] = True
+        if delta.get("failed_stage") is not None:
+            merged["failed_stage"] = delta.get("failed_stage")
+    return merged
 
 
 def build_drafting_graph(settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: LLMClient | None = None):

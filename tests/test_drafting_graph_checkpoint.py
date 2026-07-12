@@ -2,6 +2,7 @@ import sqlite3
 
 from app.core.config import Settings
 from app.graph.drafting_graph import run_patent_drafting_graph
+from app.graph.drafting_state import DRAFTING_STAGE_OUTPUTS
 from app.graph.node_executor import Budget, ExecutorResult
 from app.orchestrator.tool_registry import ToolSpec
 
@@ -14,13 +15,18 @@ class CountingExecutor:
         self.calls: list[str] = []
 
     def run(self, sop_prompt: str, tools: list[ToolSpec], budget: Budget, project_id: str) -> ExecutorResult:
-        """执行子代理并记录阶段名。"""
-        tool_name = tools[0].name
-        self.calls.append(tool_name)
-        observation = tools[0].runner.run({"source_artifact_key": _source_for(tool_name)})
+        """执行节点并记录阶段名。"""
+        stage = _stage_from_prompt(sop_prompt)
+        self.calls.append(stage)
+        workspace = next(tool.runner for tool in tools if tool.name == "draft_workspace")
+        artifact_key = DRAFTING_STAGE_OUTPUTS[stage]
+        content = "# 完整专利文书\n\n生成内容" if stage == "markdown_merger" else "生成内容"
+        observation = workspace.run({"action": "write", "artifact_key": artifact_key, "content": content})
         if observation.error:
             return ExecutorResult(done=False, error=observation.error)
-        return ExecutorResult(done=True, artifact_key=observation.evidence[0]["artifact_key"])
+        if stage == "markdown_merger":
+            workspace.run({"action": "write", "artifact_key": "05_final/summary_report.md", "content": "生成内容"})
+        return ExecutorResult(done=True, artifact_key=artifact_key)
 
 
 def test_sqlite_checkpoint_resume_skips_existing_project_artifacts(tmp_path) -> None:
@@ -53,16 +59,8 @@ def test_checkpoint_state_keeps_artifact_keys_not_long_content(tmp_path) -> None
     assert b"artifact" in checkpoint_blob or b"artifacts" in checkpoint_blob
 
 
-def _source_for(tool_name: str) -> str:
-    """返回测试用阶段输入 artifact。"""
-    return {
-        "input_parser": "01_input/raw_document.md",
-        "patent_searcher": "01_input/parsed_info.json",
-        "outline_generator": "01_input/parsed_info.json",
-        "claims_writer": "03_outline/patent_outline.md",
-        "description_writer_part1": "04_content/claims.md",
-        "description_writer_part2": "04_content/description.md",
-        "diagram_generator": "04_content/description.md",
-        "abstract_writer": "04_content/description.md",
-        "markdown_merger": "03_outline/patent_outline.md",
-    }[tool_name]
+def _stage_from_prompt(sop_prompt: str) -> str:
+    """从测试用节点 prompt 中读取阶段名。"""
+    marker = "执行 "
+    start = sop_prompt.index(marker) + len(marker)
+    return sop_prompt[start : sop_prompt.index(" 阶段", start)]

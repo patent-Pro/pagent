@@ -183,16 +183,16 @@ feat(graph): 迁移文书节点到 LangChain agent
 
 任务清单：
 
-- [ ] `stream_patent_drafting_graph_updates()` 改用 `graph.astream(..., stream_mode="updates")`。
-- [ ] 保持现有进度事件格式兼容，或提供明确适配层。
-- [ ] 删除先完整执行 `run_patent_drafting_graph()` 再回放 trace 的逻辑。
-- [ ] 覆盖异常流。
-- [ ] 覆盖并行分支更新流。
-- [ ] 覆盖 checkpoint config 传递。
-- [ ] 新增 / 更新 `tests/test_drafting_graph_streaming.py`。
-- [ ] 验证事件来自 graph 执行过程，而不是结束后 trace replay。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph_streaming.py tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_drafting_graph_checkpoint.py`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] `stream_patent_drafting_graph_updates()` 改用 `graph.astream(..., stream_mode="updates")`。
+- [x] 保持现有进度事件格式兼容，或提供明确适配层。
+- [x] 删除先完整执行 `run_patent_drafting_graph()` 再回放 trace 的逻辑。
+- [x] 覆盖异常流。
+- [x] 覆盖并行分支更新流。
+- [x] 覆盖 checkpoint config 传递。
+- [x] 新增 / 更新 `tests/test_drafting_graph_streaming.py`。
+- [x] 验证事件来自 graph 执行过程，而不是结束后 trace replay。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph_streaming.py tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_drafting_graph_checkpoint.py`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
