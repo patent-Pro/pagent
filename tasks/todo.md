@@ -69,21 +69,21 @@ feat(graph): 增加 LangChain 节点执行器
 
 任务清单：
 
-- [ ] 新增 LangChain tool builder。
-- [ ] 保留旧 ReAct `ToolSpec` registry 给 QA。
-- [ ] 包装 `draft_workspace`。
-- [ ] 包装 `skill_loader`。
-- [ ] 包装 `patent_search`。
-- [ ] 包装 `file_extract`。
-- [ ] 实现节点级 whitelist。
-- [ ] `patent_search` 保留 `pdf` 字段。
-- [ ] `allow_network=false` 时剔除 `patent_search`。
-- [ ] SerpAPI key 缺失时剔除 `patent_search`。
-- [ ] 新增 `tests/test_langchain_tools.py`。
-- [ ] 覆盖 LangChain tools 可被 fake agent 调用。
-- [ ] 覆盖不可用工具不会注入节点工具集。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_langchain_tools.py tests/test_draft_workspace.py tests/test_skill_loader.py tests/test_patent_search.py`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 新增 LangChain tool builder。
+- [x] 保留旧 ReAct `ToolSpec` registry 给 QA。
+- [x] 包装 `draft_workspace`。
+- [x] 包装 `skill_loader`。
+- [x] 包装 `patent_search`。
+- [x] 包装 `file_extract`。
+- [x] 实现节点级 whitelist。
+- [x] `patent_search` 保留 `pdf` 字段。
+- [x] `allow_network=false` 时剔除 `patent_search`。
+- [x] SerpAPI key 缺失时剔除 `patent_search`。
+- [x] 新增 `tests/test_langchain_tools.py`。
+- [x] 覆盖 LangChain tools 可被 fake agent 调用。
+- [x] 覆盖不可用工具不会注入节点工具集。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_langchain_tools.py tests/test_draft_workspace.py tests/test_skill_loader.py tests/test_patent_search.py`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 

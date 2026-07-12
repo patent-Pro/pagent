@@ -1,10 +1,14 @@
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.tools import StructuredTool
+from pydantic import ConfigDict, create_model
+
 from app.core.config import Settings, get_settings
 from app.orchestrator.react_loop import ReActTool, ToolObservation
 from app.orchestrator.react_policy import ToolCard
 from app.tools.draft_workspace import DraftWorkspaceTool
+from app.tools.file_extract import FileExtractTool
 from app.tools.legal_status import LegalStatusTool
 from app.tools.official_fee import OfficialFeeTool
 from app.tools.patent_search import PatentSearchTool
@@ -38,6 +42,28 @@ PATENT_SEARCH_INPUT_SCHEMA: dict[str, Any] = {
     },
     "required": ["query"],
     "additionalProperties": True,
+}
+
+FILE_EXTRACT_INPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "path": {"type": "string"},
+        "url": {"type": "string"},
+        "artifact_key": {"type": "string"},
+    },
+    "additionalProperties": False,
+}
+
+_DRAFTING_NODE_TOOL_WHITELIST: dict[str, list[str]] = {
+    "input_parser": ["draft_workspace", "file_extract"],
+    "patent_searcher": ["draft_workspace", "patent_search", "file_extract"],
+    "outline_generator": ["draft_workspace", "skill_loader"],
+    "claims_writer": ["draft_workspace", "skill_loader"],
+    "description_writer_part1": ["draft_workspace", "skill_loader"],
+    "description_writer_part2": ["draft_workspace", "skill_loader"],
+    "diagram_generator": ["draft_workspace", "skill_loader"],
+    "abstract_writer": ["draft_workspace", "skill_loader"],
+    "markdown_merger": ["draft_workspace"],
 }
 
 
@@ -351,3 +377,139 @@ def build_default_tool_registry(settings: Settings | None = None, retriever: Ret
         )
     )
     return registry
+
+
+def build_langchain_tool(name: str, runner: ReActTool, description: str, input_schema: dict[str, Any] | None = None) -> StructuredTool:
+    """把现有 ReAct runner 包装为 LangChain 工具。
+
+    Args:
+        name: 工具名称。
+        runner: 现有工具 runner。
+        description: 工具描述。
+        input_schema: 工具输入 JSON schema。
+
+    Returns:
+        可被 LangChain create_agent 调用的结构化工具。
+    """
+
+    def _run(**kwargs: Any) -> dict[str, Any]:
+        observation = runner.run({key: value for key, value in kwargs.items() if value is not None})
+        return {
+            "ok": observation.error is None,
+            "tool_name": observation.tool_name,
+            "evidence": observation.evidence,
+            "sufficient": observation.sufficient,
+            "error": observation.error,
+            "external": observation.external,
+            "top_score": observation.top_score,
+        }
+
+    args_schema = _pydantic_model_from_json_schema(f"{name.title().replace('_', '')}Input", input_schema or {})
+    return StructuredTool.from_function(func=_run, name=name, description=description, args_schema=args_schema)
+
+
+def build_drafting_langchain_tool_specs(node_name: str, settings: Settings | None = None, project_id: str | None = None) -> list[ToolSpec]:
+    """按 drafting 节点白名单构建 LangChain 工具元数据。
+
+    Args:
+        node_name: drafting graph 节点名称。
+        settings: 应用配置。
+        project_id: 当前案件工作区 ID。
+
+    Returns:
+        当前节点可用的工具元数据列表。
+    """
+    current_settings = settings or get_settings()
+    requested = _DRAFTING_NODE_TOOL_WHITELIST.get(node_name, ["draft_workspace"])
+    candidates: dict[str, ToolSpec] = {
+        "draft_workspace": ToolSpec(
+            name="draft_workspace",
+            runner=DraftWorkspaceTool(current_settings, project_id=project_id),
+            description="读取、写入、枚举和合并当前案件 workspace artifact。",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["write", "read", "list", "merge"]},
+                    "artifact_key": {"type": "string"},
+                    "content": {"type": "string"},
+                    "prefix": {"type": "string"},
+                    "source_artifact_keys": {"type": "array", "items": {"type": "string"}},
+                    "output_artifact_key": {"type": "string"},
+                },
+                "required": ["action"],
+                "additionalProperties": False,
+            },
+        ),
+        "skill_loader": ToolSpec(
+            name="skill_loader",
+            runner=SkillLoaderTool(current_settings),
+            description="按白名单读取本地 Markdown 专利技能文档。",
+            input_schema={
+                "type": "object",
+                "properties": {"skill_name": {"type": "string", "enum": list(ALLOWED_SKILL_DOCS)}},
+                "required": ["skill_name"],
+                "additionalProperties": False,
+            },
+        ),
+        "file_extract": ToolSpec(
+            name="file_extract",
+            runner=FileExtractTool(current_settings),
+            description="抽取本地附件正文,用于把外部文件转换为可写入 workspace 的文本。",
+            input_schema=FILE_EXTRACT_INPUT_SCHEMA,
+        ),
+    }
+    if current_settings.allow_network and current_settings.serpapi_api_key:
+        candidates["patent_search"] = ToolSpec(
+            name="patent_search",
+            runner=PatentSearchTool(current_settings),
+            description="通过 SerpAPI 检索专利并返回规范化 evidence。",
+            input_schema=PATENT_SEARCH_INPUT_SCHEMA,
+            external=True,
+        )
+    return [candidates[name] for name in requested if name in candidates and candidates[name].enabled]
+
+
+def build_drafting_langchain_tools(node_name: str, settings: Settings | None = None, project_id: str | None = None) -> list[StructuredTool]:
+    """按 drafting 节点白名单构建 LangChain tools。
+
+    Args:
+        node_name: drafting graph 节点名称。
+        settings: 应用配置。
+        project_id: 当前案件工作区 ID。
+
+    Returns:
+        LangChain create_agent 可消费的工具列表。
+    """
+    specs = build_drafting_langchain_tool_specs(node_name, settings=settings, project_id=project_id)
+    return [build_langchain_tool(spec.name, spec.runner, spec.description, spec.input_schema) for spec in specs]
+
+
+def _pydantic_model_from_json_schema(model_name: str, schema: dict[str, Any]) -> type:
+    """按简单 JSON schema 生成 LangChain tool 参数模型。
+
+    Args:
+        model_name: 参数模型名称。
+        schema: 工具输入 JSON schema。
+
+    Returns:
+        允许 schema 字段和额外字段的 Pydantic 模型。
+    """
+    properties = schema.get("properties") if isinstance(schema, dict) else {}
+    if not properties:
+        properties = {
+            "action": {},
+            "artifact_key": {},
+            "content": {},
+            "prefix": {},
+            "source_artifact_keys": {},
+            "output_artifact_key": {},
+            "skill_name": {},
+            "query": {},
+            "top_k": {},
+            "country": {},
+            "status": {},
+            "path": {},
+            "url": {},
+        }
+    fields = {name: (Any, None) for name in properties}
+    return create_model(model_name, __config__=ConfigDict(extra="allow"), **fields)

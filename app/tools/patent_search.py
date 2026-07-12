@@ -121,11 +121,13 @@ class PatentSearchTool:
         publication_number = str(result.get("publication_number") or result.get("patent_id") or "").strip()
         abstract = str(result.get("abstract") or result.get("snippet") or "").strip()
         url = str(result.get("link") or result.get("patent_link") or "").strip()
+        pdf = str(result.get("pdf") or result.get("pdf_link") or "").strip()
         return {
             "title": title,
             "publication_number": publication_number,
             "abstract": abstract,
             "url": url,
+            "pdf": pdf,
             "country": country,
             "status": status,
             "provenance": {

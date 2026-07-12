@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from app.core.config import Settings, get_settings
+from app.orchestrator.react_loop import ToolObservation
 from app.tools.office_to_md import OfficeConversionError, convert_docx_to_markdown, convert_pptx_to_markdown
 
 
@@ -96,3 +97,40 @@ def _normalize_text(text: str) -> str:
     normalized = re.sub(r"[ \t]+", " ", normalized)
     normalized = re.sub(r"\n{3,}", "\n\n", normalized)
     return normalized.strip()
+
+
+class FileExtractTool:
+    """将本地附件抽取能力包装为工具。"""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        """初始化文件抽取工具。
+
+        Args:
+            settings: 应用配置,未传入时读取全局配置。
+
+        Returns:
+            无返回值。
+        """
+        self.settings = settings or get_settings()
+
+    def run(self, tool_input: dict) -> ToolObservation:
+        """抽取本地文件正文。
+
+        Args:
+            tool_input: 包含 path 的输入。
+
+        Returns:
+            包含抽取文本的 observation;失败时返回稳定错误码。
+        """
+        path_value = str(tool_input.get("path") or "").strip()
+        if not path_value:
+            return ToolObservation(tool_name="file_extract", error="invalid_input")
+        try:
+            document = extract_document(Path(path_value), self.settings)
+        except AttachmentExtractionError:
+            return ToolObservation(tool_name="file_extract", error="extract_failed")
+        return ToolObservation(
+            tool_name="file_extract",
+            evidence=[{"content": document.text, "format": document.format, "chars": document.chars, "truncated": document.truncated}],
+            sufficient=bool(document.text),
+        )
