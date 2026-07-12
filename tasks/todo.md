@@ -1,396 +1,355 @@
-# Pagent R13 LangGraph 编排迁移 Todo
+# R14 Todo
 
-## Phase 0 — 文档与需求对齐
+## P0 边界与计划
 
-依赖：`SPEC.md`。
+依赖：R14 需求与 `SPEC.md`。
 
 任务清单：
 
-- [x] 读取 `SPEC.md`。
-- [x] 只读探索 drafting service、旧 Leader、subagents、workspace、config、react_loop、requirements。
-- [x] 更新 `tasks/plan.md`。
-- [x] 更新 `tasks/todo.md`。
-- [ ] 人工审阅 plan / todo 与 `SPEC.md` 是否一致。
+- [x] 创建 / 更新 `tasks/plan.md` 与 `tasks/todo.md`。
+- [x] 确认 R14 只迁移 drafting writer nodes，不迁移 QA ReAct。
+- [x] 记录共享旧 ReAct 文件物理删除为 deferred / ask-first。
+- [ ] 运行 QA / ReAct 基线测试。
 
 验收标准：
 
-- plan 包含依赖图、目标架构、垂直切片、检查点、风险与开放决策。
-- todo 按 Phase 0-9 组织，每阶段包含依赖、任务、验收标准、验证命令和建议提交信息。
-- 本阶段不修改源码、测试、依赖或配置。
+- 任务拆分清晰，后续每阶段可独立提交。
+- QA ReAct 删除风险已明确记录为 deferred / ask-first。
+- 本阶段不修改业务代码。
 
 验证命令：
 
 ```bash
-# 文档阶段只需人工审阅，不运行测试
+conda run -n autoGLM pytest tests -k "qa or react"
 ```
 
 建议提交信息：
 
 ```text
-docs(graph): 规划 R13 LangGraph 迁移任务
+docs(graph): 规划 R14 LangChain 节点迁移
 ```
 
 ---
 
-## Phase 1 — 配置、依赖与版本决策
+## P1 LangChain 执行器
 
-依赖：Phase 0。
+依赖：P0。
 
 任务清单：
 
-- [x] 确认 `langgraph` 版本。
-- [x] 确认是否引入 `langgraph-checkpoint-sqlite` 及版本。
-- [x] 更新 `requirements.txt`。
-- [x] 在 `Settings` 增加 `graph_enabled`，默认 `true`，环境变量 `PAGENT_GRAPH_ENABLED`。
-- [x] 在 `Settings` 增加 `graph_checkpoint_dir`，默认 `""`，环境变量 `PAGENT_GRAPH_CHECKPOINT_DIR`。
-- [x] 在 `Settings` 增加 `graph_parallel`，默认 `true`，环境变量 `PAGENT_GRAPH_PARALLEL`。
-- [x] 在 `Settings` 增加 `graph_stage_max_retries`，默认 `2`，环境变量 `PAGENT_GRAPH_STAGE_MAX_RETRIES`。
-- [x] 在 `Settings` 增加 `graph_interrupt_after_outline`，默认 `false`，环境变量 `PAGENT_GRAPH_INTERRUPT_AFTER_OUTLINE`。
-- [x] 在 `Settings` 增加 `graph_node_max_steps`，默认 `8`，环境变量 `PAGENT_GRAPH_NODE_MAX_STEPS`。
-- [x] 在 `Settings` 增加 `graph_node_step_overrides`，默认 `""`，环境变量 `PAGENT_GRAPH_NODE_STEP_OVERRIDES`。
-- [x] 同步 `Settings` docstring。
-- [x] 同步环境变量读取逻辑。
-- [x] 同步 `to_public_dict()`。
-- [x] 更新 `tests/test_core_config_logging.py` 覆盖默认值、env 覆盖、`false` / `0` 有效值、公开配置。
+- [ ] 新增 `app/graph/langchain_executor.py`。
+- [ ] 实现 `LangChainAgentExecutor`。
+- [ ] 接入 `init_chat_model`。
+- [ ] 复用 `Budget`、`ExecutorResult`、`parse_node_step_overrides()`、`resolve_node_budget()`。
+- [ ] 实现 `recursion_limit = 2 * max_steps + 1`。
+- [ ] LLM 配置缺失 / 调用失败显式失败。
+- [ ] 空输出返回稳定失败结果，不生成 fallback artifact。
+- [ ] 新增 `tests/test_langchain_model.py`。
+- [ ] 用 fake / scripted chat model 覆盖成功、失败、空输出、预算边界。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_langchain_model.py`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- 所有 `PAGENT_GRAPH_*` 配置均可从环境变量覆盖。
-- `False` / `0` 不会被 `arg or settings.xxx` 类写法吞掉。
-- `to_public_dict()` 包含非敏感 graph 配置。
-- 依赖文件与配置测试同步。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_core_config_logging.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- fake model 下 executor 能返回成功 `ExecutorResult`。
+- 失败、空输出、预算边界均有稳定结果。
+- 不切换生产 graph 默认路径，不影响旧 graph / QA。
 
 建议提交信息：
 
 ```text
-feat(config): 增加 LangGraph 文书配置
+feat(graph): 增加 LangChain 节点执行器
 ```
 
 ---
 
-## Phase 2 — `NodeExecutor` 与 project-aware 子代理执行
+## P2 LangChain 工具封装
 
-依赖：Phase 1。
+依赖：P1。
 
 任务清单：
 
-- [x] 新增 `app/graph/__init__.py`。
-- [x] 新增 `app/graph/node_executor.py`。
-- [x] 定义 `Budget`。
-- [x] 定义 `ExecutorResult`。
-- [x] 定义 `NodeExecutor` Protocol。
-- [x] 实现 `BoundedReActExecutor`，封装现有 `BoundedReActLoop`。
-- [x] 实现节点预算解析：默认 `graph_node_max_steps` + `graph_node_step_overrides`。
-- [x] 梳理 `SUBAGENT_DEFINITIONS` 的 `allowed_tools` 与 SPEC 工具白名单差异。
-- [x] 让 graph 执行路径中的 workspace / 子代理可显式绑定 `project_id`。
-- [x] 增加 fake executor 测试，避免真实 LLM。
-- [x] 增加 project 隔离测试，证明不同 `project_id` artifact 不污染。
+- [ ] 新增 LangChain tool builder。
+- [ ] 保留旧 ReAct `ToolSpec` registry 给 QA。
+- [ ] 包装 `draft_workspace`。
+- [ ] 包装 `skill_loader`。
+- [ ] 包装 `patent_search`。
+- [ ] 包装 `file_extract`。
+- [ ] 实现节点级 whitelist。
+- [ ] `patent_search` 保留 `pdf` 字段。
+- [ ] `allow_network=false` 时剔除 `patent_search`。
+- [ ] SerpAPI key 缺失时剔除 `patent_search`。
+- [ ] 新增 `tests/test_langchain_tools.py`。
+- [ ] 覆盖 LangChain tools 可被 fake agent 调用。
+- [ ] 覆盖不可用工具不会注入节点工具集。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_langchain_tools.py tests/test_draft_workspace.py tests/test_skill_loader.py tests/test_patent_search.py`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- graph node 后续只依赖 `NodeExecutor` 接口，不直接依赖 `react_loop`。
-- `BoundedReActExecutor` 能复用现有 bounded ReAct trace / policy 能力。
-- 预算耗尽返回失败结果，不抛裸异常。
-- fake executor 可驱动后续 graph 测试。
-- 同一进程不同 `project_id` 的 workspace 互相隔离。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_subagent_tools.py tests/test_draft_workspace.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- LangChain tools 可被 fake agent 调用。
+- 不可用工具不会注入节点工具集。
+- QA 旧 registry 测试仍通过。
+- 默认测试不访问真实网络。
 
 建议提交信息：
 
 ```text
-feat(graph): 增加节点执行器抽象
+feat(tools): 增加 LangChain 工具白名单
 ```
 
 ---
 
-## Phase 3 — 线性 `StateGraph` 最小链路
+## P3 file_extract 增强
 
-依赖：Phase 2。
+依赖：P2 可部分并行。
 
 任务清单：
 
-- [x] 新增 `app/graph/drafting_state.py`。
-- [x] 定义 `DraftState`。
-- [x] 定义 graph artifact 常量与阶段输出映射。
-- [x] 新增 `app/graph/drafting_nodes.py`。
-- [x] 实现 source artifact 写入节点或入口初始化逻辑。
-- [x] 实现 9 个子代理 graph node 包装。
-- [x] 新增 `app/graph/drafting_graph.py`。
-- [x] 构建线性 `StateGraph`，先不接入并行、checkpoint 和 conditional retry。
-- [x] 按 SPEC 顺序执行：`input_parser` → `patent_searcher` → `outline_generator` → `claims_writer` → `description_writer_part1` → `description_writer_part2` → `diagram_generator` → `abstract_writer` → `markdown_merger`。
-- [x] 实现 graph 输出到旧 service 输出字段的转换函数。
-- [x] 新增或更新 `tests/test_drafting_graph.py` 覆盖线性顺序、artifact key、state 轻量化。
+- [ ] 保留现有 txt / md / docx / pptx 抽取能力。
+- [ ] 增加 PDF 抽取。
+- [ ] 扫描件 / 空 PDF 返回 `empty_extraction`。
+- [ ] 增加 HTTPS URL 抽取。
+- [ ] URL 抽取受 `allow_network` 门控。
+- [ ] 实现仅允许 HTTPS。
+- [ ] 拒绝私网 / 环回 / 链路本地 / metadata IP。
+- [ ] 重定向后复校验目标地址。
+- [ ] 实现 content-type 限制。
+- [ ] 实现响应体积限制。
+- [ ] 实现下载超时限制。
+- [ ] URL 下载到系统临时目录，抽取后清理。
+- [ ] 原始 PDF 不进入 workspace。
+- [ ] 同一 `project_id` 内按 URL hash 做临时缓存。
+- [ ] 确保缓存不跨案件。
+- [ ] 新增 / 更新 `tests/test_file_extract.py`。
+- [ ] 保持 `tests/test_attachment_extract.py` 通过。
+- [ ] 如新增 PDF 依赖，同步更新 `requirements.txt`。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_file_extract.py tests/test_attachment_extract.py`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- 线性 graph 可产出 `05_final/complete_patent.md` 与 `05_final/summary_report.md`。
-- `DraftState` 不含长正文。
-- 9 个节点执行顺序符合 SPEC。
-- artifact key 与 R12 workspace 契约一致。
-- 默认测试使用 fake executor / fake LLM，不调用真实外部 LLM。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- PDF、URL、SSRF 错误码测试覆盖。
+- 默认测试使用 mock，不触网。
+- 旧附件抽取测试继续通过。
 
 建议提交信息：
 
 ```text
-feat(graph): 专利文书生成迁移至线性图
+feat(tools): 增强文件抽取安全能力
 ```
 
 ---
 
-## Phase 4 — service 分流与旧链路回退
+## P4 writer nodes 迁移
 
-依赖：Phase 3。
+依赖：P2、P3。
 
 任务清单：
 
-- [x] 修改 `AgentDispatchService._run_patent_drafting(...)`。
-- [x] `settings.graph_enabled=True` 时调用 R13 graph runner。
-- [x] `settings.graph_enabled=False` 时保留当前 `DraftingLeaderNode` + `Orchestrator` 路径。
-- [x] 保持 service 返回结构兼容：`status`、artifact 字段、`drafting_incomplete`、`trace`。
-- [x] 更新 `tests/test_patent_drafting_workflow.py` 覆盖默认 graph。
-- [x] 保留 `tests/test_drafting_leader.py` 覆盖旧链路回退。
-- [x] 确认 `qa` / `translation` 等非 drafting workflow 不受影响。
+- [ ] `DraftingGraphNodes.run_stage()` 改用 `LangChainAgentExecutor`。
+- [ ] 移除 writer nodes 对单个子代理 `ToolSpec` 的调用。
+- [ ] 按节点注入 SOP prompt。
+- [ ] 按节点注入 LangChain 工具白名单。
+- [ ] 按节点解析和传入 budget。
+- [ ] 输出继续转为 graph state artifact key。
+- [ ] 保持 `stage_check` artifact 非空收敛语义。
+- [ ] 并行节点使用各自工具集，互不共享消息态。
+- [ ] 更新 graph fake executor / fake chat model 测试。
+- [ ] 确认 LLM 配置缺失时显式失败，外层可重试 / 降级。
+- [ ] 确认 QA ReAct 测试通过。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_langchain_model.py tests/test_langchain_tools.py`。
+- [ ] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- 默认配置下 `patent_drafting` 走 graph。
-- `PAGENT_GRAPH_ENABLED=false` 时旧链路回归通过。
-- service 调用方不需要调整输入格式。
-- 非 drafting workflow 行为不变。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_patent_drafting_workflow.py tests/test_drafting_leader.py tests/test_drafting_graph.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- drafting graph 单路径和并行测试通过。
+- writer nodes 不再依赖 `app/tools/subagents`。
+- LLM 配置缺失时显式失败，外层可重试 / 降级。
+- QA ReAct 测试仍通过。
 
 建议提交信息：
 
 ```text
-feat(graph): 默认接入文书生成图链路
+feat(graph): 迁移文书节点到 LangChain agent
 ```
 
 ---
 
-## Phase 5 — `stage_check`、重试与降级出口
+## P5 真实 graph streaming
 
-依赖：Phase 4。
+依赖：P4。
 
 任务清单：
 
-- [x] 新增 `app/graph/stage_check.py`。
-- [x] 实现 artifact 存在且非空检查。
-- [x] 将 writer / merger 后的检查建模为 graph conditional edge。
-- [x] 使用 `stage_retries` 记录每阶段重试次数。
-- [x] 失败且未超限时回到对应 node。
-- [x] 超限时设置 `drafting_incomplete=True`。
-- [x] 实现降级出口输出：失败阶段、已完成 artifact 清单、`drafting_incomplete=True`。
-- [x] 确保降级出口不产出 `05_final/complete_patent.md`。
-- [x] 记录 `stage_retry` 与 `drafting_degraded` trace。
-- [x] 新增 `tests/test_drafting_graph_review.py`。
+- [ ] `stream_patent_drafting_graph_updates()` 改用 `graph.astream(..., stream_mode="updates")`。
+- [ ] 保持现有进度事件格式兼容，或提供明确适配层。
+- [ ] 删除先完整执行 `run_patent_drafting_graph()` 再回放 trace 的逻辑。
+- [ ] 覆盖异常流。
+- [ ] 覆盖并行分支更新流。
+- [ ] 覆盖 checkpoint config 传递。
+- [ ] 新增 / 更新 `tests/test_drafting_graph_streaming.py`。
+- [ ] 验证事件来自 graph 执行过程，而不是结束后 trace replay。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph_streaming.py tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py tests/test_drafting_graph_checkpoint.py`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- 空 artifact 触发重试。
-- 重试次数以 `PAGENT_GRAPH_STAGE_MAX_RETRIES` 为准。
-- `graph_stage_max_retries=0` 时直接降级。
-- 超限后不执行 merger 生成完整终稿。
-- trace 字段完整且不含长正文。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph_review.py tests/test_drafting_graph.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- 测试能证明事件来自 graph 执行过程，而不是结束后 trace replay。
+- graph 旧回归、并行、checkpoint 不退化。
 
 建议提交信息：
 
 ```text
-feat(graph): 增加阶段审查重试边
+feat(graph): 使用真实图更新流
 ```
 
 ---
 
-## Phase 6 — 附图 / 摘要并行分支
+## P6 服务入口收口
 
-依赖：Phase 5。
+依赖：P5。
 
 任务清单：
 
-- [x] 在 `description_writer_part2` 后 fan-out 到 `diagram_generator` 与 `abstract_writer`。
-- [x] 配置 `artifacts` reducer / merge 规则，避免并行写覆盖。
-- [x] 为 `diagram_generator` 与 `abstract_writer` 分别挂 `stage_check`。
-- [x] fan-in 后执行 `markdown_merger`。
-- [x] 实现 `PAGENT_GRAPH_PARALLEL=false` 顺序退化。
-- [x] 增加并行 / 顺序产物一致性测试。
-- [x] 增加 merger fan-in 后执行测试。
+- [ ] 移除 drafting 服务对旧 `DraftingLeaderNode` 的 fallback。
+- [ ] drafting 服务入口 graph-only。
+- [ ] 删除 / 废弃 `PAGENT_GRAPH_ENABLED` 在 drafting 入口的分流语义。
+- [ ] 未传 `project_id` 时生成纯 uuid。
+- [ ] 默认 project_id 不再固定 `temp_default`。
+- [ ] 修复 `temp_temp_` workspace 命名问题。
+- [ ] workspace 只在 `_build_workspace_dir()` 拼 `temp_` 前缀。
+- [ ] 成功 final 后 workspace 与 checkpoint 成对清理。
+- [ ] 降级出口后 workspace 与 checkpoint 成对清理。
+- [ ] 异常中断后 workspace 与 checkpoint 成对保留。
+- [ ] 更新或删除旧 fallback 测试。
+- [ ] 运行 `conda run -n autoGLM pytest tests -k "agent_dispatch or dispatch or drafting_graph or draft_workspace"`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- `diagram_generator` 写 `04_content/figures.md`。
-- `abstract_writer` 写 `04_content/abstract.md`。
-- 并行分支更新 `artifacts` 不互相覆盖。
-- `markdown_merger` 只在两个分支均完成后执行。
-- 并行 / 顺序最终 artifact 集合一致。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_review.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- drafting 服务入口只走 graph。
+- 默认 project_id 唯一且不含 `temp_` 前缀。
+- 落盘目录不出现 `temp_temp_`。
+- 旧 fallback 测试更新或删除。
 
 建议提交信息：
 
 ```text
-feat(graph): 增加文书并行生成分支
+refactor(graph): 收口文书生成服务入口
 ```
 
 ---
 
-## Phase 7 — checkpoint 与断点续跑
+## P7 Prompt 工具名对齐与 merger 两步化
 
-依赖：Phase 6。
+依赖：P4，可与 P6 并行。
 
 任务清单：
 
-- [x] 接入 LangGraph MemorySaver。
-- [x] 接入 SQLite checkpointer（若 Phase 1 确认引入）。
-- [x] graph 调用统一设置 `configurable.thread_id=project_id`。
-- [x] 设计 checkpoint 路径布局。
-- [x] `PAGENT_GRAPH_CHECKPOINT_DIR=""` 时不落盘。
-- [x] 非空 checkpoint 目录使用临时目录可测。
-- [x] 实现 resume：复用同一 `project_id`，不重新生成 workspace。
-- [x] 增加 fake LLM 调用计数测试，验证 resume 不重复已完成 node。
-- [x] 增加 checkpoint state 不含长正文测试。
-- [x] 新增 `tests/test_drafting_graph_checkpoint.py`。
+- [ ] 不大改 prompt 主体语义，仅校正工具名。
+- [ ] 盘点 prompt 中引用的工具名。
+- [ ] 将 prompt 内工具名对齐真实注册工具。
+- [ ] 删除或替换 `office_to_md` 残留工具名。
+- [ ] 删除或替换 MCP 残留工具名。
+- [ ] 删除或替换 subagent wrapper 旧工具名表述。
+- [ ] 为工具名对齐增加 prompt 测试或快照断言。
+- [ ] `markdown_merger` 阶段拆成代码拼接与只读评审两步。
+- [ ] 代码拼接按固定顺序合并章节。
+- [ ] 代码拼接落盘 `complete_patent.md`。
+- [ ] 代码拼接失败即节点失败。
+- [ ] 只读评审执行一次 LLM 调用。
+- [ ] 只读评审读取合并后全文 + 大纲。
+- [ ] 只读评审产出 `summary_report.md`。
+- [ ] `summary_report.md` 包含完整性核对。
+- [ ] `summary_report.md` 包含跨节一致性问题清单。
+- [ ] `summary_report.md` 包含给人审的关注点提示。
+- [ ] 确保只读评审永不回写正文。
+- [ ] 确保只读评审发现问题也不触发自动重写。
+- [ ] 确保问题留给人审决断，不引入额外质量重试层。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_langchain_tools.py`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- MemorySaver 默认可用且不落盘。
-- SQLite checkpointer 可按配置启用。
-- `thread_id=project_id`。
-- resume 不重复调用已完成阶段。
-- 不同 `project_id` checkpoint 互相隔离。
-- checkpoint 中不包含长正文。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph_checkpoint.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- prompt 中引用的工具名均能对应真实注册工具。
+- prompt 中无 `office_to_md`、MCP、旧 subagent wrapper 等无效工具名残留。
+- `markdown_merger` 代码拼接失败会使节点失败。
+- `markdown_merger` 只读评审只产出 `summary_report.md`，不修改 `complete_patent.md`，也不触发自动重写。
 
 建议提交信息：
 
 ```text
-feat(graph): 支持文书生成断点续跑
+refactor(prompt): 对齐文书节点工具名
 ```
 
 ---
 
-## Phase 8 — graph updates 与观测性
+## P8 旧 drafting 链路下线
 
-依赖：Phase 7。
+依赖：P4、P7。
 
 任务清单：
 
-- [x] 为 graph node 增加统一事件包装。
-- [x] 输出 `node_start`。
-- [x] 输出 `node_end`。
-- [x] 保留节点内 `react_step` / `react_converged` trace。
-- [x] 输出 `stage_retry`。
-- [x] 输出 `drafting_degraded`。
-- [x] 输出 `drafting_completed`。
-- [x] 将 `graph.astream(..., stream_mode="updates")` 转换为 `/agent` 可消费进度。
-- [x] 确保 drafting graph 链路不依赖 `write_todos` 进度展示。
-- [x] 增加日志 / trace 脱敏测试。
-- [x] 新增 `tests/test_drafting_graph_observability.py`。
+- [ ] drafting 不再依赖 `BoundedReActExecutor`。
+- [ ] drafting 不再依赖 `SourceArtifactPolicy`。
+- [ ] drafting 不再依赖 `app/tools/subagents`。
+- [ ] tool registry 不再给 drafting 注册子代理工具。
+- [ ] 删除或停用旧 `drafting_leader.py`。
+- [ ] QA 仍使用的共享旧 ReAct 文件不物理删除，除非另行确认。
+- [ ] 如需物理删除 `react_loop.py`，先确认 QA 迁移方案。
+- [ ] 如需物理删除 `react_policy.py`，先确认 QA 迁移方案。
+- [ ] 如需物理删除 `prompts/react_policy.py`，先确认 QA 迁移方案。
+- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py`。
+- [ ] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
-- 每个关键阶段都有稳定英文事件名。
-- 事件字段包含 stage / node、artifact key、duration、状态、trace_thread_id 等必要上下文。
-- 事件 payload 不包含交底书正文、检索正文、Prompt 全文、完整文书正文、API key 或 token。
-- `astream(updates)` 可产生逐节点进度。
-- 既有 UI / service 进度字段兼容或有明确转换层。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph_observability.py
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- drafting 路径不再 import / use 旧 ReAct 或 subagent wrapper。
+- QA ReAct 测试仍通过。
+- 旧共享 ReAct 文件删除状态记录为 deferred（如仍被 QA 使用）。
 
 建议提交信息：
 
 ```text
-feat(obs): 增加图节点观测事件
+refactor(graph): 下线文书旧 ReAct 链路
 ```
 
 ---
 
-## Phase 9 — 端到端回归与发布检查
+## P9 全量回归
 
-依赖：Phase 8。
+依赖：P8。
 
 任务清单：
 
-- [x] 运行 graph 结构与线性链路测试。
-- [x] 运行阶段审查、重试与降级测试。
-- [x] 运行 checkpoint 续跑测试。
-- [x] 运行观测性与进度流测试。
-- [x] 运行旧链路回归测试。
-- [x] 运行 workspace / subagent 相关测试。
-- [x] 运行全量 pytest。
-- [x] 运行 compileall。
-- [x] 检查 `git diff`，确认无密钥、无临时文件、无未要求重构。
-- [x] 人工确认开放决策均已处理或记录。
+- [ ] 运行 `conda run -n autoGLM pytest`。
+- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [ ] 检查默认测试不触网。
+- [ ] 检查默认测试不调用真实 LLM。
+- [ ] 检查 state / checkpoint / trace 不含长正文。
+- [ ] 检查敏感字段不进日志 / trace / public config。
+- [ ] 检查工具调用 trace。
+- [ ] 检查 artifact 缺失重试。
+- [ ] 检查断点续跑。
+- [ ] 检查实时进度流。
+- [ ] 检查 file_extract URL 安全。
+- [ ] 检查 workspace / checkpoint 生命周期。
+- [ ] 如有新增依赖，确认 `requirements.txt` 已同步。
+- [ ] 检查 R14 物理删除共享旧 ReAct 文件若未执行，已记录为 deferred / 需确认项。
 
 验收标准：
 
-- 默认配置下 graph 链路端到端产出 `05_final/complete_patent.md` 与 `05_final/summary_report.md`。
-- `PAGENT_GRAPH_ENABLED=false` 旧链路回归通过。
-- 默认测试不触网、不调用真实 LLM、不落盘 checkpoint。
-- 全量测试与编译通过。
-- 日志、trace、state、checkpoint 不含长正文或敏感信息。
-
-验证命令：
-
-```bash
-conda run -n autoGLM pytest tests/test_drafting_graph.py
-conda run -n autoGLM pytest tests/test_drafting_graph_review.py
-conda run -n autoGLM pytest tests/test_drafting_graph_checkpoint.py
-conda run -n autoGLM pytest tests/test_drafting_graph_observability.py
-conda run -n autoGLM pytest tests/test_drafting_leader.py tests/test_patent_drafting_workflow.py tests/test_subagent_tools.py tests/test_draft_workspace.py
-conda run -n autoGLM pytest
-conda run -n autoGLM python -m compileall app tests scripts
-```
+- `pytest` 全绿。
+- compileall 通过。
+- drafting graph 使用 LangChain `create_agent`。
+- QA ReAct 未破坏。
+- 默认测试不触网、不调用真实 LLM。
 
 建议提交信息：
 
 ```text
-test(graph): 完成 R13 文书图回归验证
+test(graph): 完成 R14 LangChain 迁移回归
 ```
