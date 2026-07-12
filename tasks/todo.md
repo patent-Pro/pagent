@@ -9,7 +9,7 @@
 - [x] 创建 / 更新 `tasks/plan.md` 与 `tasks/todo.md`。
 - [x] 确认 R14 只迁移 drafting writer nodes，不迁移 QA ReAct。
 - [x] 记录共享旧 ReAct 文件物理删除为 deferred / ask-first。
-- [ ] 运行 QA / ReAct 基线测试。
+- [x] 运行 QA / ReAct 基线测试。
 
 验收标准：
 
