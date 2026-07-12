@@ -37,17 +37,17 @@ docs(graph): 规划 R14 LangChain 节点迁移
 
 任务清单：
 
-- [ ] 新增 `app/graph/langchain_executor.py`。
-- [ ] 实现 `LangChainAgentExecutor`。
-- [ ] 接入 `init_chat_model`。
-- [ ] 复用 `Budget`、`ExecutorResult`、`parse_node_step_overrides()`、`resolve_node_budget()`。
-- [ ] 实现 `recursion_limit = 2 * max_steps + 1`。
-- [ ] LLM 配置缺失 / 调用失败显式失败。
-- [ ] 空输出返回稳定失败结果，不生成 fallback artifact。
-- [ ] 新增 `tests/test_langchain_model.py`。
-- [ ] 用 fake / scripted chat model 覆盖成功、失败、空输出、预算边界。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_langchain_model.py`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 新增 `app/graph/langchain_executor.py`。
+- [x] 实现 `LangChainAgentExecutor`。
+- [x] 接入 `init_chat_model`。
+- [x] 复用 `Budget`、`ExecutorResult`、`parse_node_step_overrides()`、`resolve_node_budget()`。
+- [x] 实现 `recursion_limit = 2 * max_steps + 1`。
+- [x] LLM 配置缺失 / 调用失败显式失败。
+- [x] 空输出返回稳定失败结果，不生成 fallback artifact。
+- [x] 新增 `tests/test_langchain_model.py`。
+- [x] 用 fake / scripted chat model 覆盖成功、失败、空输出、预算边界。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_langchain_model.py`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 
