@@ -292,18 +292,18 @@ refactor(prompt): 对齐文书节点工具名
 
 任务清单：
 
-- [ ] drafting 不再依赖 `BoundedReActExecutor`。
-- [ ] drafting 不再依赖 `SourceArtifactPolicy`。
-- [ ] drafting 不再依赖 `app/tools/subagents`。
-- [ ] tool registry 不再给 drafting 注册子代理工具。
-- [ ] 删除或停用旧 `drafting_leader.py`。
-- [ ] QA 仍使用的共享旧 ReAct 文件不物理删除，除非另行确认。
-- [ ] 如需物理删除 `react_loop.py`，先确认 QA 迁移方案。
-- [ ] 如需物理删除 `react_policy.py`，先确认 QA 迁移方案。
-- [ ] 如需物理删除 `prompts/react_policy.py`，先确认 QA 迁移方案。
-- [ ] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py`。
-- [ ] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] drafting 不再依赖 `BoundedReActExecutor`。
+- [x] drafting 不再依赖 `SourceArtifactPolicy`。
+- [x] drafting 不再依赖 `app/tools/subagents`。
+- [x] tool registry 不再给 drafting 注册子代理工具。
+- [x] 删除或停用旧 `drafting_leader.py`。
+- [x] QA 仍使用的共享旧 ReAct 文件不物理删除，除非另行确认。
+- [x] 如需物理删除 `react_loop.py`，先确认 QA 迁移方案。
+- [x] 如需物理删除 `react_policy.py`，先确认 QA 迁移方案。
+- [x] 如需物理删除 `prompts/react_policy.py`，先确认 QA 迁移方案。
+- [x] 运行 `conda run -n autoGLM pytest tests/test_drafting_graph.py tests/test_drafting_graph_parallel.py`。
+- [x] 运行 `conda run -n autoGLM pytest tests -k "qa or react"`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 

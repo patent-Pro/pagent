@@ -1,9 +1,7 @@
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Protocol
 
 from app.core.config import Settings, get_settings
-from app.orchestrator.react_loop import BoundedReActLoop, ReActBudget
-from app.orchestrator.react_policy import HeuristicReActPolicy, ReActDecision, ReflectResult, ToolCard
 from app.orchestrator.tool_registry import ToolSpec
 
 
@@ -63,106 +61,6 @@ class NodeExecutor(Protocol):
         ...
 
 
-class BoundedReActExecutor:
-    """基于现有 bounded ReAct 主循环的节点执行器。"""
-
-    def __init__(self, settings: Settings | None = None) -> None:
-        """初始化执行器。
-
-        Args:
-            settings: 应用配置,未传入时读取全局配置。
-
-        Returns:
-            无返回值。
-        """
-        self.settings = settings or get_settings()
-
-    def run(self, sop_prompt: str, tools: list[ToolSpec], budget: Budget, project_id: str) -> ExecutorResult:
-        """执行受限 ReAct 节点。
-
-        Args:
-            sop_prompt: 节点任务 Prompt。
-            tools: 当前节点工具白名单。
-            budget: 节点预算。
-            project_id: 案件工作区 ID,用于 trace 关联。
-
-        Returns:
-            执行结果;预算耗尽或工具不可用时返回失败,不抛裸异常。
-        """
-        allowed_tools = [tool.name for tool in tools if tool.enabled]
-        if budget.max_steps <= 0:
-            return ExecutorResult(done=False, error="max_steps")
-        if budget.token_budget <= 0:
-            return ExecutorResult(done=False, error="token_budget")
-        if budget.timeout_seconds <= 0:
-            return ExecutorResult(done=False, error="timeout")
-        if not allowed_tools:
-            return ExecutorResult(done=False, error="tool_unavailable")
-        loop = BoundedReActLoop(
-            tools={tool.name: tool.runner for tool in tools if tool.enabled},
-            budget=ReActBudget(max_steps=budget.max_steps, token_budget=budget.token_budget, timeout_seconds=budget.timeout_seconds),
-            node_name=f"drafting_graph.{project_id}",
-            policy=SourceArtifactPolicy(),
-            heuristic_policy=SourceArtifactPolicy(),
-            tool_cards=[ToolCard(name=tool.name, description=tool.description, input_schema=tool.input_schema or {}) for tool in tools if tool.enabled],
-            settings=self.settings,
-        )
-        outcome = loop.run(sop_prompt, allowed_tools)
-        artifact_key = _artifact_key_from_evidence(outcome.evidence)
-        done = bool(artifact_key) and outcome.reason not in {"max_steps", "token_budget", "timeout", "tool_unavailable"}
-        return ExecutorResult(done=done, artifact_key=artifact_key, error=None if done else outcome.reason, trace_events=outcome.trace_events)
-
-
-class SourceArtifactPolicy(HeuristicReActPolicy):
-    """为 drafting 子代理生成 artifact key 输入的确定性策略。"""
-
-    def decide(
-        self,
-        task_input: str,
-        allowed_tools: list[ToolCard],
-        scratchpad: list[dict[str, Any]],
-        step_index: int,
-        max_steps: int,
-    ) -> ReActDecision:
-        """根据节点任务中的 artifact key 构造子代理工具输入。
-
-        Args:
-            task_input: 节点任务描述,包含输入 artifact key。
-            allowed_tools: 当前节点允许调用的工具卡片。
-            scratchpad: 历史执行记录,当前策略不依赖。
-            step_index: 当前步序号。
-            max_steps: 当前主循环最大步数,本策略不依赖。
-
-        Returns:
-            使用 `source_artifact_key` 调用当前子代理的决策。
-        """
-        if not allowed_tools:
-            return ReActDecision(thought="无可用工具", action=None, tool_input={}, stop=True)
-        tool = allowed_tools[min(step_index, len(allowed_tools) - 1)]
-        return ReActDecision(
-            thought="使用 artifact key 调用 drafting 子代理",
-            action=tool.name,
-            tool_input={"source_artifact_key": _source_artifact_key_from_prompt(task_input), "step_index": step_index},
-            stop=False,
-        )
-
-    def reflect(
-        self,
-        task_input: str,
-        observation_digest: dict[str, Any],
-        scratchpad: list[dict[str, Any]],
-        step_index: int,
-    ) -> ReflectResult:
-        """子代理产生 artifact evidence 后即视为当前节点完成。"""
-        has_evidence = int(observation_digest.get("evidence_count") or 0) > 0
-        has_error = bool(observation_digest.get("error"))
-        return ReflectResult(
-            sufficient=has_evidence and not has_error,
-            reason="已产出 artifact" if has_evidence else "未产出 artifact",
-            next_query_hint=None,
-        )
-
-
 def parse_node_step_overrides(raw_value: str) -> dict[str, int]:
     """解析节点步数预算覆写配置。
 
@@ -202,17 +100,3 @@ def resolve_node_budget(node_name: str, settings: Settings | None = None) -> Bud
     overrides = parse_node_step_overrides(current_settings.graph_node_step_overrides)
     max_steps = overrides[node_name] if node_name in overrides else current_settings.graph_node_max_steps
     return Budget(max_steps=max_steps, token_budget=current_settings.react_token_budget, timeout_seconds=current_settings.react_timeout_seconds)
-
-
-def _artifact_key_from_evidence(evidence: list[dict]) -> str | None:
-    """从 evidence 中提取 artifact key。"""
-    for item in evidence:
-        value = item.get("artifact_key")
-        if value:
-            return str(value)
-    return None
-
-
-def _source_artifact_key_from_prompt(prompt: str) -> str:
-    """从节点任务描述中提取输入 artifact key。"""
-    return prompt.rsplit("输入 artifact:", 1)[-1].strip().rstrip("。")
