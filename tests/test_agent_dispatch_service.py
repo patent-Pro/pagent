@@ -1,7 +1,11 @@
+import re
+
 from typing import Any
 
+from app.core.config import Settings
 from app.models.schemas import NodeResult, WorkflowState
 from app.nodes.intent_router import IntentRouterNode
+from app.services import agent_dispatch_service
 from app.services.agent_dispatch_service import AgentDispatchService
 from app.tools.llm import FakeLLMClient
 
@@ -110,6 +114,23 @@ class SimpleSummaryResult:
         self.covered_turn_index = covered_turn_index
 
 
+class RecordingDraftingGraph:
+    """测试用 drafting graph runner。"""
+
+    def __init__(self, result: dict[str, Any] | None = None, error: Exception | None = None) -> None:
+        """初始化 graph runner。"""
+        self.result = result or {**DRAFTING_RESULT, "summary_report_md": "# 报告", "trace_events": [{"event": "drafting_completed", "data": {}}]}
+        self.error = error
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(self, **kwargs) -> dict[str, Any]:
+        """记录调用参数并返回脚本化结果。"""
+        self.calls.append(kwargs)
+        if self.error is not None:
+            raise self.error
+        return dict(self.result)
+
+
 def test_agent_dispatch_routes_translation_workflow() -> None:
     """统一 Agent 入口应路由到翻译 workflow。"""
     service = AgentDispatchService()
@@ -180,6 +201,74 @@ def test_agent_dispatch_routes_patent_drafting_workflow() -> None:
     assert result["intent"] == "patent_drafting"
     assert result["workflow"] == "patent_drafting"
     assert result["complete_patent_md"] == "# 完整专利文书"
+
+
+def test_patent_drafting_dispatch_uses_graph_only_uuid_project(monkeypatch, tmp_path) -> None:
+    """drafting 服务入口应只走 graph 并在未传 project_id 时生成纯 uuid。"""
+    runner = RecordingDraftingGraph()
+    monkeypatch.setattr(agent_dispatch_service, "run_patent_drafting_graph", runner)
+    monkeypatch.setattr(agent_dispatch_service, "get_settings", lambda: Settings(draft_workspace_dir=str(tmp_path), graph_enabled=False))
+    service = AgentDispatchService()
+    state = WorkflowState(raw_input="请生成专利文书")
+    state.normalized_input = "生成专利文书"
+
+    result = service._run_patent_drafting(state, ["drafting_leader"])
+
+    assert result["status"] == "success"
+    assert len(runner.calls) == 1
+    project_id = runner.calls[0]["project_id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", project_id)
+    assert not project_id.startswith("temp_")
+    assert "DraftingLeaderNode" not in agent_dispatch_service.AgentDispatchService._run_patent_drafting.__code__.co_names
+
+
+def test_patent_drafting_dispatch_cleans_workspace_and_checkpoint_on_final(monkeypatch, tmp_path) -> None:
+    """成功 final 后服务入口应清理 workspace 与 checkpoint。"""
+    workspace_dir = tmp_path / "drafts"
+    checkpoint_dir = tmp_path / "checkpoints"
+
+    def fake_graph(**kwargs) -> dict[str, Any]:
+        project_id = kwargs["project_id"]
+        (workspace_dir / f"temp_{project_id}" / "05_final").mkdir(parents=True)
+        (workspace_dir / f"temp_{project_id}" / "05_final" / "complete_patent.md").write_text("正文", encoding="utf-8")
+        checkpoint_dir.mkdir(parents=True)
+        (checkpoint_dir / "drafting_graph.sqlite").write_bytes(b"checkpoint")
+        return {**DRAFTING_RESULT, "summary_report_md": "# 报告", "trace_events": []}
+
+    monkeypatch.setattr(agent_dispatch_service, "run_patent_drafting_graph", fake_graph)
+    monkeypatch.setattr(agent_dispatch_service, "get_settings", lambda: Settings(draft_workspace_dir=str(workspace_dir), graph_checkpoint_dir=str(checkpoint_dir)))
+    service = AgentDispatchService()
+    state = WorkflowState(raw_input="请生成专利文书")
+
+    result = service._run_patent_drafting(state, ["drafting_leader"])
+
+    assert result["status"] == "success"
+    assert not any(workspace_dir.glob("temp_*"))
+    assert not checkpoint_dir.exists()
+
+
+def test_patent_drafting_dispatch_keeps_workspace_and_checkpoint_on_exception(monkeypatch, tmp_path) -> None:
+    """异常中断后服务入口应保留 workspace 与 checkpoint 便于排查和续跑。"""
+    workspace_dir = tmp_path / "drafts"
+    checkpoint_dir = tmp_path / "checkpoints"
+
+    def fake_graph(**kwargs) -> dict[str, Any]:
+        project_id = kwargs["project_id"]
+        (workspace_dir / f"temp_{project_id}" / "01_input").mkdir(parents=True)
+        (checkpoint_dir).mkdir(parents=True)
+        (checkpoint_dir / "drafting_graph.sqlite").write_bytes(b"checkpoint")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(agent_dispatch_service, "run_patent_drafting_graph", fake_graph)
+    monkeypatch.setattr(agent_dispatch_service, "get_settings", lambda: Settings(draft_workspace_dir=str(workspace_dir), graph_checkpoint_dir=str(checkpoint_dir)))
+    service = AgentDispatchService()
+    state = WorkflowState(raw_input="请生成专利文书")
+
+    result = service._run_patent_drafting(state, ["drafting_leader"])
+
+    assert result["status"] == "failed"
+    assert any(workspace_dir.glob("temp_*"))
+    assert checkpoint_dir.exists()
 
 
 def test_agent_dispatch_does_not_persist_unreviewed_complete_patent() -> None:

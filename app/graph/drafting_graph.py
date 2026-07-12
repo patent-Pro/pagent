@@ -1,4 +1,5 @@
 import asyncio
+import shutil
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -205,6 +206,32 @@ def _merge_update_state(state: dict[str, Any], update: Any) -> dict[str, Any]:
         if delta.get("failed_stage") is not None:
             merged["failed_stage"] = delta.get("failed_stage")
     return merged
+
+
+def cleanup_drafting_graph_artifacts(settings: Settings, project_id: str) -> None:
+    """清理指定 drafting graph 案件的 workspace 与 checkpoint。
+
+    Args:
+        settings: 应用配置。
+        project_id: 案件工作区 ID。
+
+    Returns:
+        无返回值。
+    """
+    if settings.draft_workspace_dir:
+        workspace_dir = DraftWorkspaceTool(settings, project_id=project_id).workspace_dir
+        shutil.rmtree(workspace_dir, ignore_errors=True)
+    if settings.graph_checkpoint_dir:
+        checkpoint_dir = Path(settings.graph_checkpoint_dir)
+        resolved_checkpoint_dir = str(checkpoint_dir.resolve())
+        for key, connection in list(_SQLITE_CHECKPOINT_CONNECTIONS.items()):
+            if resolved_checkpoint_dir in key:
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+                _SQLITE_CHECKPOINT_CONNECTIONS.pop(key, None)
+        shutil.rmtree(checkpoint_dir, ignore_errors=True)
 
 
 def build_drafting_graph(settings: Settings | None = None, executor: NodeExecutor | None = None, llm_client: LLMClient | None = None):

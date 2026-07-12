@@ -1,5 +1,6 @@
 from app.core.config import Settings
 from app.graph.drafting_graph import run_patent_drafting_graph
+from app.graph.drafting_state import DRAFTING_STAGE_OUTPUTS
 from app.graph.node_executor import Budget, ExecutorResult
 from app.orchestrator.tool_registry import ToolSpec
 
@@ -14,16 +15,17 @@ class EmptyOnceExecutor:
 
     def run(self, sop_prompt: str, tools: list[ToolSpec], budget: Budget, project_id: str) -> ExecutorResult:
         """首次写空目标 artifact,重试后写入正常内容。"""
-        tool_name = tools[0].name
-        self.calls.append(tool_name)
-        source_key = _source_for(tool_name)
-        if tool_name == self.empty_stage and self.calls.count(tool_name) == 1:
-            observation = tools[0].runner.workspace.run({"action": "write", "artifact_key": _output_for(tool_name), "content": ""})
-        else:
-            observation = tools[0].runner.run({"source_artifact_key": source_key})
+        stage = _stage_from_prompt(sop_prompt)
+        self.calls.append(stage)
+        workspace = next(tool.runner for tool in tools if tool.name == "draft_workspace")
+        artifact_key = DRAFTING_STAGE_OUTPUTS[stage]
+        content = "" if stage == self.empty_stage and self.calls.count(stage) == 1 else _content_for(stage)
+        observation = workspace.run({"action": "write", "artifact_key": artifact_key, "content": content})
         if observation.error:
             return ExecutorResult(done=False, error=observation.error)
-        return ExecutorResult(done=True, artifact_key=observation.evidence[0]["artifact_key"])
+        if stage == "markdown_merger":
+            workspace.run({"action": "write", "artifact_key": "05_final/summary_report.md", "content": "生成内容"})
+        return ExecutorResult(done=True, artifact_key=artifact_key)
 
 
 class AlwaysEmptyExecutor:
@@ -36,16 +38,17 @@ class AlwaysEmptyExecutor:
 
     def run(self, sop_prompt: str, tools: list[ToolSpec], budget: Budget, project_id: str) -> ExecutorResult:
         """指定阶段写空目标 artifact,其他阶段正常执行。"""
-        tool_name = tools[0].name
-        self.calls.append(tool_name)
-        source_key = _source_for(tool_name)
-        if tool_name == self.empty_stage:
-            observation = tools[0].runner.workspace.run({"action": "write", "artifact_key": _output_for(tool_name), "content": ""})
-        else:
-            observation = tools[0].runner.run({"source_artifact_key": source_key})
+        stage = _stage_from_prompt(sop_prompt)
+        self.calls.append(stage)
+        workspace = next(tool.runner for tool in tools if tool.name == "draft_workspace")
+        artifact_key = DRAFTING_STAGE_OUTPUTS[stage]
+        content = "" if stage == self.empty_stage else _content_for(stage)
+        observation = workspace.run({"action": "write", "artifact_key": artifact_key, "content": content})
         if observation.error:
             return ExecutorResult(done=False, error=observation.error)
-        return ExecutorResult(done=True, artifact_key=observation.evidence[0]["artifact_key"])
+        if stage == "markdown_merger":
+            workspace.run({"action": "write", "artifact_key": "05_final/summary_report.md", "content": "生成内容"})
+        return ExecutorResult(done=True, artifact_key=artifact_key)
 
 
 def test_stage_check_retries_empty_artifact_then_continues(tmp_path) -> None:
@@ -88,31 +91,15 @@ def test_stage_check_degrades_after_retry_limit_without_merger(tmp_path) -> None
     assert "drafting_degraded" in [event["event"] for event in result["trace_events"]]
 
 
-def _source_for(tool_name: str) -> str:
-    """返回测试用阶段输入 artifact。"""
-    return {
-        "input_parser": "01_input/raw_document.md",
-        "patent_searcher": "01_input/parsed_info.json",
-        "outline_generator": "01_input/parsed_info.json",
-        "claims_writer": "03_outline/patent_outline.md",
-        "description_writer_part1": "04_content/claims.md",
-        "description_writer_part2": "04_content/description.md",
-        "diagram_generator": "04_content/description.md",
-        "abstract_writer": "04_content/description.md",
-        "markdown_merger": "03_outline/patent_outline.md",
-    }[tool_name]
+def _stage_from_prompt(sop_prompt: str) -> str:
+    """从测试用节点 prompt 中读取阶段名。"""
+    marker = "执行 "
+    start = sop_prompt.index(marker) + len(marker)
+    return sop_prompt[start : sop_prompt.index(" 阶段", start)]
 
 
-def _output_for(tool_name: str) -> str:
-    """返回测试用阶段输出 artifact。"""
-    return {
-        "input_parser": "01_input/parsed_info.json",
-        "patent_searcher": "02_research/prior_art_analysis.md",
-        "outline_generator": "03_outline/patent_outline.md",
-        "claims_writer": "04_content/claims.md",
-        "description_writer_part1": "04_content/description.md",
-        "description_writer_part2": "04_content/description.md",
-        "diagram_generator": "04_content/figures.md",
-        "abstract_writer": "04_content/abstract.md",
-        "markdown_merger": "05_final/complete_patent.md",
-    }[tool_name]
+def _content_for(stage: str) -> str:
+    """返回测试用阶段正文。"""
+    return "# 完整专利文书\n\n生成内容" if stage == "markdown_merger" else "生成内容"
+
+

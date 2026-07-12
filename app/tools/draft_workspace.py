@@ -147,7 +147,10 @@ class DraftWorkspaceTool:
     def _build_workspace_dir(self) -> Path:
         """生成磁盘项目工作区目录。"""
         base_dir = Path(self.settings.draft_workspace_dir).resolve() if self.settings.draft_workspace_dir else Path()
-        return (base_dir / f"temp_{self.project_id}").resolve() if self.settings.draft_workspace_dir else base_dir
+        if not self.settings.draft_workspace_dir:
+            return base_dir
+        directory_name = self.project_id if self.project_id.startswith("temp_") else f"temp_{self.project_id}"
+        return (base_dir / directory_name).resolve()
 
     def _ensure_project_dirs(self) -> None:
         """确保磁盘项目工作区目录结构存在。"""

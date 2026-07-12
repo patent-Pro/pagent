@@ -1,10 +1,10 @@
+import uuid
 from typing import Any
 
 from app.core.config import get_settings
-from app.graph.drafting_graph import run_patent_drafting_graph
+from app.graph.drafting_graph import cleanup_drafting_graph_artifacts, run_patent_drafting_graph
 from app.memory.session_store import SessionMemoryStore, build_session_store
 from app.models.schemas import WorkflowState
-from app.nodes.drafting_leader import DraftingLeaderNode
 from app.nodes.intent_router import IntentRouterNode
 from app.nodes.normalize_input import NormalizeInputNode
 from app.nodes.qa import QANode
@@ -234,31 +234,32 @@ class AgentDispatchService:
         return ""
 
     def _run_patent_drafting(self, state: WorkflowState, workflow_def: list[str]) -> dict[str, Any]:
-        """执行 patent_drafting workflow 并转换为服务响应。
+        """执行 graph-only patent_drafting workflow 并转换为服务响应。
 
         Args:
             state: 已完成 normalize 和 intent_router 的 workflow 状态。
-            workflow_def: 从 drafting_leader 节点开始的节点序列。
+            workflow_def: 兼容旧签名的节点序列,graph-only 入口不使用。
 
         Returns:
-            drafting 成功输出或结构化失败结果。
+            drafting 成功、降级或结构化失败结果。
         """
         settings = get_settings()
-        if settings.graph_enabled:
+        project_id = uuid.uuid4().hex
+        try:
             graph_result = run_patent_drafting_graph(
                 raw_input=state.normalized_input or state.raw_input,
                 documents=state.documents,
                 settings=settings,
-                project_id="temp_default",
+                project_id=project_id,
             )
-            for trace_event in graph_result.pop("trace_events", []):
-                state.add_trace_event(event=str(trace_event.get("event", "graph_event")), data=trace_event.get("data", {}))
-            return {**graph_result, "trace": state.trace}
-
-        result = Orchestrator(nodes={"drafting_leader": DraftingLeaderNode(settings=settings)}).run(state, workflow_def)
-        if result.status != "success":
-            return {"status": result.status, "errors": result.errors, "message": "专利文书生成暂时不可用,请稍后重试。"}
-        return {"status": "success", **result.output, "trace": state.trace}
+        except Exception as exc:
+            state.add_trace_event(event="drafting_graph_failed", data={"project_id": project_id, "reason": exc.__class__.__name__})
+            return {"status": "failed", "errors": ["drafting_graph_failed"], "message": "专利文书生成暂时不可用,请稍后重试。", "trace": state.trace}
+        for trace_event in graph_result.pop("trace_events", []):
+            state.add_trace_event(event=str(trace_event.get("event", "graph_event")), data=trace_event.get("data", {}))
+        if graph_result.get("status") == "success" or graph_result.get("drafting_incomplete"):
+            cleanup_drafting_graph_artifacts(settings, project_id)
+        return {**graph_result, "trace": state.trace}
 
     def _run_qa(self, state: WorkflowState, workflow_def: list[str]) -> dict[str, Any]:
         """执行 QA workflow 并转换为服务响应。

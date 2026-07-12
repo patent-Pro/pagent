@@ -213,19 +213,19 @@ feat(graph): 使用真实图更新流
 
 任务清单：
 
-- [ ] 移除 drafting 服务对旧 `DraftingLeaderNode` 的 fallback。
-- [ ] drafting 服务入口 graph-only。
-- [ ] 删除 / 废弃 `PAGENT_GRAPH_ENABLED` 在 drafting 入口的分流语义。
-- [ ] 未传 `project_id` 时生成纯 uuid。
-- [ ] 默认 project_id 不再固定 `temp_default`。
-- [ ] 修复 `temp_temp_` workspace 命名问题。
-- [ ] workspace 只在 `_build_workspace_dir()` 拼 `temp_` 前缀。
-- [ ] 成功 final 后 workspace 与 checkpoint 成对清理。
-- [ ] 降级出口后 workspace 与 checkpoint 成对清理。
-- [ ] 异常中断后 workspace 与 checkpoint 成对保留。
-- [ ] 更新或删除旧 fallback 测试。
-- [ ] 运行 `conda run -n autoGLM pytest tests -k "agent_dispatch or dispatch or drafting_graph or draft_workspace"`。
-- [ ] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
+- [x] 移除 drafting 服务对旧 `DraftingLeaderNode` 的 fallback。
+- [x] drafting 服务入口 graph-only。
+- [x] 删除 / 废弃 `PAGENT_GRAPH_ENABLED` 在 drafting 入口的分流语义。
+- [x] 未传 `project_id` 时生成纯 uuid。
+- [x] 默认 project_id 不再固定 `temp_default`。
+- [x] 修复 `temp_temp_` workspace 命名问题。
+- [x] workspace 只在 `_build_workspace_dir()` 拼 `temp_` 前缀。
+- [x] 成功 final 后 workspace 与 checkpoint 成对清理。
+- [x] 降级出口后 workspace 与 checkpoint 成对清理。
+- [x] 异常中断后 workspace 与 checkpoint 成对保留。
+- [x] 更新或删除旧 fallback 测试。
+- [x] 运行 `conda run -n autoGLM pytest tests -k "agent_dispatch or dispatch or drafting_graph or draft_workspace"`。
+- [x] 运行 `conda run -n autoGLM python -m compileall app tests scripts`。
 
 验收标准：
 

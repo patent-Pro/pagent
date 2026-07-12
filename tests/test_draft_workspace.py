@@ -19,14 +19,24 @@ def test_draft_workspace_uses_memory_store_by_default(tmp_path) -> None:
 
 def test_draft_workspace_supports_disk_project_workspace(tmp_path) -> None:
     """配置目录后 draft_workspace 应将 artifact 落在项目工作区内。"""
-    tool = DraftWorkspaceTool(Settings(draft_workspace_dir=str(tmp_path), draft_artifact_max_chars=20))
+    tool = DraftWorkspaceTool(Settings(draft_workspace_dir=str(tmp_path), draft_artifact_max_chars=20), project_id="case-a")
 
     written = tool.run({"action": "write", "artifact_key": "04_content/claims.md", "content": "权利要求"})
     read = tool.run({"action": "read", "artifact_key": "04_content/claims.md"})
 
     assert written.error is None
     assert read.evidence[0]["content"] == "权利要求"
-    assert (tmp_path / "temp_default" / "04_content" / "claims.md").read_text(encoding="utf-8") == "权利要求"
+    assert (tmp_path / "temp_case-a" / "04_content" / "claims.md").read_text(encoding="utf-8") == "权利要求"
+
+
+def test_draft_workspace_does_not_double_prefix_temp_project_id(tmp_path) -> None:
+    """workspace 目录只应由 _build_workspace_dir 拼接一次 temp_ 前缀。"""
+    tool = DraftWorkspaceTool(Settings(draft_workspace_dir=str(tmp_path)), project_id="temp_case-a")
+
+    tool.run({"action": "write", "artifact_key": "04_content/claims.md", "content": "权利要求"})
+
+    assert (tmp_path / "temp_case-a" / "04_content" / "claims.md").exists()
+    assert not (tmp_path / "temp_temp_case-a").exists()
 
 
 def test_draft_workspace_lists_artifacts_by_prefix(tmp_path) -> None:
